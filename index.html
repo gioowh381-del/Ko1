@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ชีวิตบ้านนา (THAI PIXEL LIFE)</title>
+  <title>ชีวิตบ้านนา</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
@@ -4147,5 +4147,187 @@
       requestAnimationFrame(mainLoop);
     };
   </script>
+<script>
+/* ชีวิตบ้านนา: เล่นกับเพื่อน (ใส่หลังสคริปต์หลักของเกม) */
+(() => {
+  const PREFIX = 'thaipixellife-';
+  const MAX_FRIENDS = 3; // รวมเจ้าของห้องเป็น 4 คน
+  let peer = null, isHost = false, hostConn = null, code = '', status = '';
+  let myName = 'ชาวบ้าน', mySay = '', sayUntil = 0;
+  const guests = new Map();  // ฝั่งเจ้าของห้อง: id -> connection
+  const friends = new Map(); // id -> ข้อมูลเพื่อน
+
+  const lib = document.createElement('script');
+  lib.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+  document.head.appendChild(lib);
+
+  const css = document.createElement('style');
+  css.textContent = '.mp-input{font:700 1.1rem "Chakra Petch",sans-serif;padding:10px;border-radius:6px;border:3px solid #8b5a2b;background:#1f160f;color:#fdf5e6;width:100%;user-select:text;-webkit-user-select:text;touch-action:auto}';
+  document.head.appendChild(css);
+
+  const color = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
+  const num = v => Number.isFinite(v) ? v : 0;
+  function clean(d) {
+    d = d || {};
+    return {
+      name: String(d.name || 'เพื่อน').slice(0, 14),
+      x: num(d.x), y: num(d.y),
+      dir: ['up', 'down', 'left', 'right'].includes(d.dir) ? d.dir : 'down',
+      frame: num(d.frame) & 3,
+      shirt: color(d.shirt, '#e63946'), pants: color(d.pants, '#2b2d42'),
+      hat: !!d.hat, bike: !!d.bike,
+      say: String(d.say || '').slice(0, 40)
+    };
+  }
+  const me = () => ({
+    name: myName, x: state.player.x, y: state.player.y,
+    dir: state.player.dir, frame: state.player.frame,
+    shirt: state.appearance.shirt, pants: state.appearance.pants,
+    hat: state.appearance.hat, bike: state.onBicycle,
+    say: Date.now() < sayUntil ? mySay : ''
+  });
+
+  function leave(msg) {
+    const old = peer;
+    peer = null; hostConn = null; isHost = false; code = ''; status = '';
+    guests.clear(); friends.clear();
+    if (old) old.destroy();
+    if (msg) showToast(msg);
+    refresh();
+  }
+
+  function start(host, joinCode) {
+    if (!window.Peer) return showToast('⚠️ โหลดระบบออนไลน์ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วรีเฟรช');
+    leave();
+    isHost = host;
+    code = host ? Math.random().toString(36).slice(2, 7).toUpperCase() : joinCode;
+    status = 'กำลังเชื่อมต่อ...';
+    const p = peer = host ? new Peer(PREFIX + code) : new Peer();
+    p.on('open', () => {
+      if (p !== peer) return;
+      if (host) { status = 'ส่งรหัสนี้ให้เพื่อน'; return refresh(); }
+      const c = p.connect(PREFIX + code);
+      c.on('open', () => { hostConn = c; status = 'เข้าห้องแล้ว'; showToast('🤝 เข้าห้องเพื่อนแล้ว!'); refresh(); });
+      c.on('data', msg => {
+        if (p !== peer || !msg || !Array.isArray(msg.players)) return;
+        friends.clear();
+        msg.players.slice(0, 4).forEach(f => { if (f.id !== p.id) friends.set(f.id, clean(f)); });
+      });
+      c.on('close', () => { if (p === peer) leave('👋 ห้องปิดแล้วหรือเต็ม'); });
+    });
+    p.on('connection', c => {
+      if (!isHost || p !== peer) return c.close();
+      c.on('open', () => {
+        if (guests.size >= MAX_FRIENDS) return c.close();
+        guests.set(c.peer, c);
+        showToast('🤝 เพื่อนเข้าห้องแล้ว!');
+      });
+      c.on('data', d => { if (guests.has(c.peer)) friends.set(c.peer, clean(d)); });
+      c.on('close', () => {
+        if (guests.delete(c.peer)) { friends.delete(c.peer); showToast('👋 เพื่อนออกจากห้อง'); }
+      });
+    });
+    p.on('error', () => { if (p === peer) leave('⚠️ เชื่อมต่อไม่ได้ ตรวจรหัสห้องและอินเทอร์เน็ต'); });
+    refresh();
+  }
+
+  setInterval(() => {
+    if (!peer) return;
+    if (isHost) {
+      const players = [{ id: peer.id, ...me() }, ...[...friends].map(([id, f]) => ({ id, ...f }))];
+      guests.forEach(c => c.open && c.send({ players }));
+    } else if (hostConn && hostConn.open) {
+      hostConn.send(me());
+    }
+  }, 100);
+
+  let panel = null;
+  function refresh() {
+    if (!panel || !panel.isConnected || modalBackdrop.classList.contains('hidden')) return;
+    panel.innerHTML = '';
+    const add = (tag, text, cls, fn) => {
+      const el = document.createElement(tag);
+      el.textContent = text || '';
+      if (cls) el.className = cls;
+      if (fn) el.onclick = fn;
+      panel.appendChild(el);
+      return el;
+    };
+    const input = (value, hint, max) => {
+      const el = add('input', '', 'mp-input');
+      el.value = value; el.placeholder = hint; el.maxLength = max;
+      el.onkeydown = el.onkeyup = e => e.stopPropagation(); // กันปุ่มลัดเกมทำงานตอนพิมพ์
+      return el;
+    };
+    if (!peer) {
+      add('div', 'ชื่อของคุณ');
+      const name = input(myName, 'ชื่อ', 14);
+      name.oninput = () => { myName = name.value.trim() || 'ชาวบ้าน'; };
+      add('button', 'สร้างห้อง', 'pixel-btn green', () => start(true));
+      const room = input('', 'รหัสห้องของเพื่อน', 5);
+      add('button', 'เข้าห้องเพื่อน', 'pixel-btn blue', () => {
+        const v = room.value.trim().toUpperCase();
+        if (v.length === 5) start(false, v); else showToast('⚠️ รหัสห้องมี 5 ตัว');
+      });
+    } else {
+      add('div', status);
+      add('div', code).style.cssText = 'font-size:2.2rem;font-weight:700;letter-spacing:6px;text-align:center;color:#ffd166;user-select:text;-webkit-user-select:text';
+      ['สวัสดี!', 'ตามมาเลย', 'ไปตกปลากัน', 'ขอบใจนะ'].forEach(t =>
+        add('button', t, 'pixel-btn small', () => { mySay = t; sayUntil = Date.now() + 4000; closeModal(); }));
+      add('button', 'ออกจากห้อง', 'pixel-btn red', () => leave('ออกจากห้องแล้ว'));
+    }
+  }
+
+  function openPanel() {
+    openModal('👫 เล่นกับเพื่อน', body => {
+      panel = document.createElement('div');
+      panel.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+      body.appendChild(panel);
+    });
+    refresh();
+  }
+
+  function addButton(parent, text, cls, fn, before) {
+    const b = document.createElement('button');
+    b.className = cls; b.textContent = text; b.onclick = fn;
+    parent.insertBefore(b, before || null);
+  }
+  addButton(document.querySelector('.menu-card'), '👫 เล่นกับเพื่อน', 'pixel-btn blue', () => {
+    sound.init();
+    if (loadGame()) { switchScreen('playing'); renderHotbar(); updateHUD(); }
+    else startNewGameSession();
+    openPanel();
+  }, document.querySelector('.menu-grid-2'));
+  addButton(document.querySelector('.hud-quick-btns'), '👫 เพื่อน', 'pixel-btn small blue', openPanel);
+
+  // วาดเพื่อนทับบนโลกของเกม
+  const drawWorld = renderPlayingWorld;
+  renderPlayingWorld = function (nowSec) {
+    drawWorld(nowSec);
+    const w = canvas.width, h = canvas.height;
+    const camX = Math.max(0, Math.min(MAP_W * TILE_SIZE - w, Math.floor(state.player.x + 16 - w / 2)));
+    const camY = Math.max(0, Math.min(MAP_H * TILE_SIZE - h, Math.floor(state.player.y + 16 - h / 2)));
+    ctx.font = 'bold 12px Chakra Petch, sans-serif';
+    ctx.textAlign = 'center';
+    const label = (text, x, y, col) => {
+      const tw = ctx.measureText(text).width + 8;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(x - tw / 2, y - 11, tw, 15);
+      ctx.fillStyle = col;
+      ctx.fillText(text, x, y);
+    };
+    friends.forEach(f => {
+      const x = f.x - camX, y = f.y - camY;
+      if (f.bike) { ctx.fillStyle = '#111'; ctx.fillRect(x + 2, y + 24, 8, 8); ctx.fillRect(x + 22, y + 24, 8, 8); }
+      ctx.drawImage(art.getCharacterSprite(f), x, y);
+      label(f.name, x + 16, y - 4, '#90e0ef');
+      if (f.say) label(f.say, x + 16, y - 22, '#ffd166');
+      miniCtx.fillStyle = '#90e0ef';
+      miniCtx.fillRect(f.x / TILE_SIZE * miniCanvas.width / MAP_W - 2, f.y / TILE_SIZE * miniCanvas.height / MAP_H - 2, 5, 5);
+    });
+    if (Date.now() < sayUntil && peer) label(mySay, state.player.x - camX + 16, state.player.y - camY - 8, '#ffd166');
+  };
+})();
+</script>
 </body>
 </html>
