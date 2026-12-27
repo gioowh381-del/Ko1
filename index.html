@@ -4562,7 +4562,8 @@ window.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'v' && sta
       shirt: color(d.shirt, '#e63946'), pants: color(d.pants, '#2b2d42'),
       hat: !!d.hat, bike: !!d.bike,
       say: String(d.say || '').slice(0, 40),
-      round: num(d.round), score: num(d.score)
+      round: num(d.round), score: num(d.score),
+      gx: d.gx && typeof d.gx === 'object' ? d.gx : {}
     };
   }
   const me = () => ({
@@ -4571,10 +4572,11 @@ window.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'v' && sta
     shirt: state.appearance.shirt, pants: state.appearance.pants,
     hat: state.appearance.hat, bike: state.onBicycle,
     say: Date.now() < sayUntil ? mySay : '',
-    round: window.mp.round, score: window.mp.score
+    round: window.mp.round, score: window.mp.score,
+    gx: window.mp.extra ? window.mp.extra() : {}
   });
 
-  window.mp = { friends, round: 0, score: 0, get on() { return !!peer; }, get name() { return myName; } };
+  window.mp = { friends, round: 0, score: 0, get on() { return !!peer; }, get name() { return myName; }, get id() { return peer && peer.id; }, get peer() { return peer && peer.open ? peer : null; } };
 
   function leave(msg) {
     const old = peer;
@@ -4714,6 +4716,237 @@ window.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'v' && sta
     });
     if (Date.now() < sayUntil && peer) label(mySay, state.player.x - camX + 16, state.player.y - camY - 8, '#ffd166');
   };
+})();
+</script>
+<script>
+(() => {
+const T = TILE_SIZE, KEY = 'thai_pixel_life_gang_v1';
+const COLORS = ['#e63946', '#3a86ff', '#52b788', '#ffd166'];
+const fresh = () => ({ name: 'แก๊งบ้านนา', color: 0, gun: false, ammo: 0, med: 2, step: 0, count: 0 });
+let G = fresh(), hp = 100, downUntil = 0, cool = 0, weapon = 'stick', cap = null, holding = 0, flash = null;
+const hits = {}, heals = {}, got = {};
+const FLAG = { x: 130 * T, y: 62 * T };
+const STORY = [['ซ้อมมือ: ล้มนักเลงต่างถิ่น 3 คน', 3, 20000], ['ยึดธงกลางเขตแก๊ง (ยืนค้าง 5 วิ)', 1, 30000], ['ปกป้องถิ่น: ล้มอีก 6 คน', 6, 60000], ['ศึกสุดท้าย: ล้ม “เสี่ยเขียว” หัวหน้าแก๊งต่างถิ่น', 1, 200000]];
+let bots = [];
+const spawn = (i, boss) => ({ x: (140 + i * 3) * T, y: (56 + i * 4) * T, hp: boss ? 300 : 50, boss, back: 0 });
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} };
+try { G = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch (e) {}
+const inZone = (x, y) => x >= 122 * T && x <= 151 * T && y >= 52 * T && y <= 71 * T;
+const P = () => state.player;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const down = () => downUntil > 0;
+const online = () => window.mp && mp.on;
+if (window.mp) mp.extra = () => ({ hp, down: down(), color: G.color, gang: G.name, hits, heals, cap });
+const gx = f => f.gx || {};
+
+function progress(kind) {
+  const s = G.step;
+  if (s >= STORY.length || kind !== ['kill', 'flag', 'kill', 'boss'][s]) return;
+  if (++G.count >= STORY[s][1]) {
+    state.money += STORY[s][2]; sound.sfxCoin(); spawnFloatingMoney(STORY[s][2]);
+    G.step++; G.count = 0; showToast('ภารกิจแก๊งสำเร็จ!'); updateHUD(); saveGame(true);
+    bots = G.step === 3 ? [spawn(0, true)] : [0, 1, 2].map(i => spawn(i));
+  }
+  store();
+}
+function hurt(n) {
+  if (down()) return;
+  hp = Math.max(0, hp - n); sound.playTone(120, 'square', 0.12, 1);
+  if (!hp) { downUntil = Date.now() + 30000; X_off(); showToast('โดนสอยร่วง! รอเพื่อนมาชุบ'); }
+}
+function X_off() { closeModal(); closeDialogue(); state.onBicycle = false; }
+function attack() {
+  if (down() || Date.now() < cool || state.screen !== 'playing') return;
+  if (!inZone(P().x, P().y)) return showToast('ตีได้เฉพาะในเขตแก๊ง');
+  const gun = weapon === 'gun' && G.gun;
+  if (gun && !G.ammo) return showToast('กระสุนหมด ซื้อที่ซุ้มแก๊ง');
+  cool = Date.now() + (gun ? 350 : 500); state.player.actionTimer = 0.25;
+  const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[P().dir];
+  if (gun) { G.ammo--; store(); sound.playNoise(0.3, 3); sound.playTone(160, 'sawtooth', 0.25, 2.5, 40); flash = { x: P().x, y: P().y, dx, dy, t: Date.now() + 90 }; }
+  else sound.sfxAction();
+  const reach = t => {
+    const rx = t.x - P().x, ry = t.y - P().y;
+    if (!gun) return Math.hypot(rx, ry) < 52;
+    const along = rx * dx + ry * dy;
+    return along > 0 && along < 270 && Math.abs(rx * dy - ry * dx) < 24;
+  };
+  const dmg = gun ? 25 : 17;
+  const b = bots.find(b => b.hp > 0 && reach(b));
+  if (b) { b.hp -= dmg; if (b.hp <= 0) { b.back = Date.now() + 8000; progress(b.boss ? 'boss' : 'kill'); } return; }
+  if (online()) for (const [id, f] of mp.friends) {
+    if (reach(f) && inZone(f.x, f.y) && !gx(f).down && gx(f).gang !== G.name) { hits[id] = (hits[id] || 0) + dmg; break; }
+  }
+}
+function bandage() {
+  if (down() || hp >= 100) return;
+  if (!G.med) return showToast('ผ้าพันแผลหมด ซื้อที่ซุ้มแก๊ง');
+  G.med--; hp = Math.min(100, hp + 40); store(); sound.sfxCook(); showToast('พันยาเรียบร้อย');
+}
+function shop() {
+  openModal('ซุ้มแก๊ง', b => {
+    const txt = t => { const d = document.createElement('div'); d.textContent = t; b.appendChild(d); return d; };
+    const btn = (t, fn) => { const e = document.createElement('button'); e.className = 'pixel-btn small'; e.textContent = t; e.onclick = fn; b.appendChild(e); return e; };
+    const buy = (price, fn) => { if (state.money < price) return showToast('เงินไม่พอ'); state.money -= price; fn(); store(); updateHUD(); saveGame(true); shop(); };
+    txt(G.step < STORY.length ? `ภารกิจ ${G.step + 1}/4: ${STORY[G.step][0]} (${G.count}/${STORY[G.step][1]}) รางวัล ${STORY[G.step][2].toLocaleString()} ฿` : 'จบสตอรี่แล้ว เจ้าถิ่นตัวจริง!');
+    const n = document.createElement('input'); n.value = G.name; n.maxLength = 14;
+    n.style.cssText = 'font-size:1.1rem;padding:8px;user-select:text;-webkit-user-select:text';
+    n.onkeydown = n.onkeyup = e => e.stopPropagation(); n.oninput = () => { G.name = n.value.trim() || 'แก๊งบ้านนา'; store(); };
+    txt('ชื่อแก๊ง (ชื่อเดียวกันคือพวกเดียวกัน ไม่ตีกันเอง)'); b.appendChild(n);
+    ['แดง', 'ฟ้า', 'เขียว', 'ทอง'].forEach((c, i) => btn(`สีแก๊ง${c}${G.color === i ? ' ✓' : ''}`, () => { G.color = i; store(); shop(); }).style.background = COLORS[i]);
+    btn(G.gun ? 'มีปืนแล้ว' : 'ซื้อปืน 20,000 ฿', () => { if (!G.gun) buy(20000, () => { G.gun = true; G.ammo += 30; }); });
+    btn(`กระสุน 30 นัด 2,000 ฿ (มี ${G.ammo})`, () => buy(2000, () => G.ammo += 30));
+    btn(`ผ้าพันแผล 500 ฿ (มี ${G.med})`, () => buy(500, () => G.med++));
+  });
+}
+
+const gen = generateWorld;
+generateWorld = function () {
+  gen();
+  interactables.push({ tx: 135, ty: 54, type: 'x_gang', name: 'ซุ้มแก๊ง (สตอรี่/อาวุธ)' });
+  hp = 100; downUntil = 0; bots = G.step === 3 ? [spawn(0, true)] : [0, 1, 2].map(i => spawn(i));
+};
+const begin = startNewGameSession;
+startNewGameSession = function () { G = fresh(); store(); begin(); };
+const inter = handleInteract;
+handleInteract = function () {
+  if (down()) return;
+  if (online()) for (const [id, f] of mp.friends) if (gx(f).down && dist(f, P()) < 52) { heals[id] = (heals[id] || 0) + 1; return showToast('ชุบ ' + f.name + ' แล้ว!'); }
+  if (modalBackdrop.classList.contains('hidden') && Math.hypot(135 * T - P().x, 54 * T - P().y) < 46) return shop();
+  inter();
+};
+const tool = handleToolAction;
+handleToolAction = function () { if (!down()) tool(); };
+const car = window.carSpeed;
+window.carSpeed = (s, dt) => down() ? 0 : car(s, dt);
+const map = openWorldMapModal;
+openWorldMapModal = function () {
+  map();
+  const e = document.createElement('button'); e.className = 'pixel-btn small red'; e.textContent = 'วาร์ปเข้าเขตแก๊ง'; e.style.flexShrink = '0';
+  e.onclick = () => { closeModal(); state.player.x = 135 * T; state.player.y = 55 * T; updateHUD(); };
+  modalBody.prepend(e);
+};
+
+const bar = document.createElement('div');
+bar.style.cssText = 'position:fixed;right:10px;top:42%;z-index:18;display:none;flex-direction:column;gap:6px';
+document.body.appendChild(bar);
+const mk = (t, fn) => { const e = document.createElement('button'); e.className = 'pixel-btn small'; e.textContent = t; e.onpointerdown = ev => { ev.preventDefault(); fn(e); }; bar.appendChild(e); };
+const swap = () => { if (!G.gun) return showToast('ยังไม่มีปืน'); weapon = weapon === 'gun' ? 'stick' : 'gun'; showToast(weapon === 'gun' ? 'ถือปืน' : 'ถือไม้'); };
+mk('ตี / ยิง (F)', attack); mk('เปลี่ยนอาวุธ (G)', swap); mk('พันยา (H)', bandage);
+window.addEventListener('keydown', e => {
+  if (state.screen !== 'playing') return;
+  const k = e.key.toLowerCase();
+  if (k === 'f') attack(); if (k === 'g') swap(); if (k === 'h') bandage();
+});
+
+let last = 0;
+const draw = renderPlayingWorld;
+renderPlayingWorld = function (now) {
+  draw(now);
+  const dt = Math.min(0.1, now - last); last = now;
+  const cam = (p, size, view) => Math.max(0, Math.min(size * T - view, Math.floor(p + 16 - view / 2)));
+  const cx = cam(P().x, MAP_W, canvas.width), cy = cam(P().y, MAP_H, canvas.height), t = Date.now();
+  const here = inZone(P().x, P().y);
+  bar.style.display = here ? 'flex' : 'none';
+  if (online()) mp.friends.forEach((f, id) => {
+    const h = Number((gx(f).hits || {})[mp.id]) || 0, r = Number((gx(f).heals || {})[mp.id]) || 0, o = got[id] || (got[id] = { h, r });
+    if (h > o.h && here) hurt(Math.min(50, h - o.h));
+    if (r > o.r && down()) { downUntil = 0; hp = 50; showToast(f.name + ' ชุบเราแล้ว!'); }
+    o.h = h; o.r = r;
+  });
+  const label = (s, x, y, c) => { ctx.font = 'bold 12px Chakra Petch, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = c; ctx.fillText(s, x, y); };
+  const bar2 = (x, y, v, c) => { ctx.fillStyle = '#000a'; ctx.fillRect(x, y, 32, 5); ctx.fillStyle = c; ctx.fillRect(x, y, 32 * Math.max(0, v), 5); };
+  ctx.strokeStyle = '#e63946'; ctx.lineWidth = 3; ctx.strokeRect(122 * T - cx, 52 * T - cy, 30 * T, 20 * T);
+  const owner = [cap, ...(online() ? [...mp.friends.values()].map(f => gx(f).cap) : [])].filter(Boolean).sort((a, b) => b.t - a.t)[0];
+  ctx.fillStyle = '#582f0e'; ctx.fillRect(FLAG.x - cx + 14, FLAG.y - cy - 24, 4, 52);
+  ctx.fillStyle = owner ? COLORS[owner.c & 3] : '#adb5bd'; ctx.fillRect(FLAG.x - cx + 18, FLAG.y - cy - 24, 24, 16);
+  if (owner) label(String(owner.n).slice(0, 14), FLAG.x - cx + 16, FLAG.y - cy - 30, '#fff');
+  label('ซุ้มแก๊ง', 135 * T - cx + 16, 54 * T - cy, '#ffd166');
+  ctx.fillStyle = '#8d5b4c'; ctx.fillRect(135 * T - cx, 54 * T - cy + 6, 32, 22);
+  if (here && !down() && dist(P(), FLAG) < 40) {
+    holding += dt; bar2(P().x - cx, P().y - cy - 14, holding / 5, '#ffd166');
+    if (holding >= 5 && (!owner || owner.n !== G.name)) { cap = { c: G.color, n: G.name, t }; holding = 0; showToast('ยึดธงได้แล้ว!'); progress('flag'); }
+    else if (holding >= 5) { holding = 0; progress('flag'); }
+  } else holding = 0;
+  const paused = !modalBackdrop.classList.contains('hidden');
+  bots.forEach(b => {
+    if (b.hp <= 0) { if (!b.boss && t > b.back) Object.assign(b, spawn(Math.floor(Math.random() * 3))); return; }
+    const d = dist(b, P());
+    if (here && !down() && !paused) {
+      if (d > 34) { b.x += (P().x - b.x) / d * (b.boss ? 70 : 55) * dt; b.y += (P().y - b.y) / d * (b.boss ? 70 : 55) * dt; }
+      else if (t > (b.next || 0)) { b.next = t + 1200; hurt(b.boss ? 18 : 8); }
+    }
+    const x = b.x - cx, y = b.y - cy;
+    ctx.drawImage(art.getCharacterSprite({ shirt: b.boss ? '#2d6a4f' : '#3d405b', pants: '#000000', hat: false }), x, y);
+    bar2(x, y - 6, b.hp / (b.boss ? 300 : 50), '#e63946');
+    if (b.boss) label('เสี่ยเขียว', x + 16, y - 10, '#95d5b2');
+  });
+  if (here) { ctx.fillStyle = COLORS[G.color]; ctx.fillRect(P().x - cx + 4, P().y - cy + 19, 4, 4); }
+  if (online()) mp.friends.forEach(f => {
+    const g = gx(f), x = f.x - cx, y = f.y - cy;
+    if (inZone(f.x, f.y)) { ctx.fillStyle = COLORS[g.color & 3]; ctx.fillRect(x + 4, y + 19, 4, 4); }
+    if (inZone(f.x, f.y)) bar2(x, y + 34, (Number(g.hp) || 0) / 100, '#52b788');
+    if (g.down) label('ล้มอยู่! กด E ชุบ', x + 16, y + 52, '#ff8fa3');
+  });
+  if (flash && t < flash.t) {
+    ctx.strokeStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(flash.x - cx + 16, flash.y - cy + 18);
+    ctx.lineTo(flash.x - cx + 16 + flash.dx * 270, flash.y - cy + 18 + flash.dy * 270); ctx.stroke();
+  }
+  if (here || hp < 100) {
+    bar2(P().x - cx, P().y - cy + 34, hp / 100, '#52b788');
+    label(`เลือด ${hp} | ${weapon === 'gun' ? 'ปืน ' + G.ammo : 'ไม้'} | ยา ${G.med}`, P().x - cx + 16, P().y - cy + 52, '#fff');
+  }
+  if (!here && !down() && hp < 100) hp = Math.min(100, hp + 2 * dt);
+  hp = Math.round(hp * 10) / 10;
+  if (down()) {
+    const left = Math.ceil((downUntil - t) / 1000);
+    label(`ล้มแล้ว รอเพื่อนมาชุบ ${left} วิ`, canvas.width / 2, canvas.height / 3, '#ff8fa3');
+    if (left <= 0) { downUntil = 0; hp = 50; state.player.x = 44 * T; state.player.y = 43 * T; showToast('หมอบ้านนาหามกลับบ้านแล้ว'); }
+  }
+};
+})();
+</script>
+<script>
+(() => {
+let stream = null, seenPeer = null, busy = false;
+const out = new Map(), sounds = new Set();
+const b = document.createElement('button');
+b.className = 'pixel-btn small red'; b.textContent = 'ไมค์: ปิด';
+document.querySelector('.hud-quick-btns').appendChild(b);
+function off(msg) {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; out.forEach(c => c && c.close()); out.clear();
+  b.textContent = 'ไมค์: ปิด'; b.className = 'pixel-btn small red';
+  if (msg) showToast(msg);
+}
+b.onclick = async () => {
+  if (stream) return off('ปิดไมค์แล้ว');
+  if (busy) return;
+  if (/Line\/|FBAN|FBAV|Instagram|TikTok/i.test(navigator.userAgent)) return showToast('เบราว์เซอร์ในแอปใช้ไมค์ไม่ได้ ให้เปิดลิงก์ใน Chrome หรือ Safari');
+  if (!navigator.mediaDevices) return showToast('ต้องเปิดเกมผ่านลิงก์ https ถึงจะใช้ไมค์ได้');
+  busy = true;
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    if (!mp.on) { s.getTracks().forEach(t => t.stop()); showToast('อนุญาตไมค์แล้ว เข้าห้องเพื่อนแล้วกดไมค์อีกครั้ง'); }
+    else { stream = s; b.textContent = 'ไมค์: เปิด'; b.className = 'pixel-btn small green'; showToast('เปิดไมค์แล้ว เพื่อนได้ยินเรา'); }
+  } catch (e) {
+    showToast(e.name === 'NotAllowedError' ? 'ไมค์ถูกบล็อกอยู่ ไปที่การตั้งค่าเว็บไซต์แล้วกดอนุญาตไมค์' : 'เปิดไมค์ไม่ได้: ' + e.name);
+  }
+  busy = false;
+};
+function hear(call) {
+  const a = new Audio(); a.autoplay = true;
+  call.answer();
+  call.on('stream', s => { a.srcObject = s; sounds.add(a); a.play().catch(() => showToast('แตะจอหนึ่งครั้งเพื่อฟังเสียงเพื่อน')); });
+  call.on('close', () => { sounds.delete(a); a.srcObject = null; });
+}
+window.addEventListener('pointerdown', () => sounds.forEach(a => a.play().catch(() => {})));
+setInterval(() => {
+  const p = window.mp && mp.peer;
+  if (!p) { if (stream) off(); seenPeer = null; return; }
+  if (p !== seenPeer) { seenPeer = p; p.on('call', hear); }
+  out.forEach((c, id) => { if (!mp.friends.has(id)) { if (c) c.close(); out.delete(id); } });
+  if (stream) mp.friends.forEach((f, id) => { if (!out.has(id)) out.set(id, p.call(id, stream)); });
+}, 1000);
 })();
 </script>
 </body>
