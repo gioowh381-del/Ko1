@@ -826,7 +826,7 @@
           <button id="btn-open-settings" class="pixel-btn small">⚙️ ตั้งค่า</button>
           <button id="btn-open-howto" class="pixel-btn small">📖 วิธีเล่น</button>
         </div>
-        <button id="btn-open-credits" class="pixel-btn small">🏆 เครดิตผู้พัฒนา</button>
+        <button id="btn-open-credits" class="pixel-btn small">ทุงๆ</button>
       </div>
     </div>
 
@@ -2759,7 +2759,8 @@
     }
 
     function openCreditsModal() {
-      openModal(' ทุงๆ (CREDITS)', (body) => {
+      openModal('ทุงๆ', (body) => {
         body.innerHTML = `
-          <div style="text-align:center;line-height:1.8;padding:10px;">
-       
+          <style>
+            .khon{animation:ramwong 1s ease-in-out infinite;transform-origin:50% 100%}
+          
