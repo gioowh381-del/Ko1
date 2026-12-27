@@ -2143,12 +2143,12 @@
 
         const quickSellOpenBtn = document.createElement('button');
         quickSellOpenBtn.className = 'pixel-btn small green';
-        quickSellOpenBtn.textContent = atSellZone ? '💰 เปิดแผงขายของทันที' : '📦 กล่องส่งสินค้า / ตลาดขายของ';
+        quickSellOpenBtn.textContent = atSellZone ? '💰 เปิดแผงขายของทันที' : 'ตลาดขายของ';
         quickSellOpenBtn.onclick = () => {
           if (atSellZone) {
             openTradeModal('sell', '📦 ขายสินค้าจากกระเป๋า');
           } else {
-            showToast('💡 เดินไปที่ "กล่องส่งสินค้าหน้าบ้าน", "ตลาดสด" หรือ "ร้านชำ" เพื่อขายของ');
+            showToast('💡 เดินไปที่ "ตลาดสด" หรือ "ร้านชำ" เพื่อขายของ');
           }
         };
         topBar.appendChild(quickSellOpenBtn);
@@ -2763,4 +2763,1958 @@
         body.innerHTML = `
           <style>
             .khon{animation:ramwong 1s ease-in-out infinite;transform-origin:50% 100%}
-          
+            .arm-l,.arm-r{animation:wave .5s ease-in-out infinite alternate;transform-box:fill-box}
+            .arm-l{transform-origin:100% 100%}.arm-r{transform-origin:0 100%;animation-delay:-.5s}
+            @keyframes ramwong{0%,100%{transform:translateX(-14px) rotate(-7deg)}25%,75%{transform:translateY(-10px)}50%{transform:translateX(14px) rotate(7deg)}}
+            @keyframes wave{from{transform:rotate(-18deg)}to{transform:rotate(22deg)}}
+          </style>
+          <svg viewBox="0 0 48 48" shape-rendering="crispEdges" style="width:100%;max-width:300px;margin:auto;display:block;flex-shrink:0">
+            <ellipse cx="24" cy="45" rx="13" ry="2" fill="#0006"/>
+            <g class="khon">
+              <path class="arm-l" d="M15 27H8V19H6V16H11V24H15Z" fill="#8d5b4c"/>
+              <path class="arm-r" d="M33 27H40V19H42V16H37V24H33Z" fill="#8d5b4c"/>
+              <path d="M17 38h4v7h-6v-3h2zM27 38h4v4h2v3h-6z" fill="#582f0e"/>
+              <rect x="15" y="12" width="18" height="28" fill="#7f4f24"/>
+              <path d="M18 14h2v10h-2zM29 17h2v8h-2zM21 34h2v5h-2z" fill="#582f0e"/>
+              <path d="M19 19h3v3h-3zM27 19h3v3h-3z" fill="#1f1308"/>
+              <path d="M20 26h2v2h6v-2h-2v0h4v2h-2v2h-6v-2h-2z" fill="#1f1308"/>
+              <path d="M15 31h18v3H15zM25 34h4v5h-4z" fill="#e63946"/>
+              <path d="M19 31h3v3h-3zM27 31h3v3h-3z" fill="#fdf5e6"/>
+              <path d="M20 4h8v3h5v3h5v3H10v-3h5V7h5z" fill="#e9c46a"/>
+            </g>
+          </svg>`;
+      });
+    }
+
+    // --------------------------------------------------------------------------
+    // 8. NPC DIALOGUE SYSTEM
+    // --------------------------------------------------------------------------
+    const dialogueBox = document.getElementById('dialogue-box');
+    let activeDialogueNpc = null;
+
+    function openNpcDialogue(npc) {
+      activeDialogueNpc = npc;
+      const pCanvas = document.getElementById('dialogue-portrait');
+      const pctx = pCanvas.getContext('2d');
+      pctx.clearRect(0, 0, 32, 32);
+      const spr = art.getCharacterSprite({ shirt: npc.shirt, pants: npc.pants, hat: npc.hat, dir: 'down', frame: 0 });
+      pctx.drawImage(spr, 0, 0);
+
+      document.getElementById('dialogue-speaker').textContent = `${npc.name} (${npc.role})`;
+      const line = npc.dialogues[Math.floor(Math.random() * npc.dialogues.length)];
+      document.getElementById('dialogue-text').textContent = line;
+
+      const actions = document.getElementById('dialogue-actions');
+      actions.innerHTML = '';
+
+      if (npc.id === 'chief') {
+        advanceQuest('talk_chief', 1);
+      }
+
+      if (npc.actionType === 'market') {
+        const b = document.createElement('button');
+        b.className = 'pixel-btn small green';
+        b.textContent = '💰 เปิดแผงขายของ & รับซื้อ';
+        b.onclick = () => { closeDialogue(); openMarketModal(); };
+        actions.appendChild(b);
+      } else if (npc.actionType === 'shop') {
+        const b = document.createElement('button');
+        b.className = 'pixel-btn small green';
+        b.textContent = '🛒 ซื้อของ / ขายผลผลิต';
+        b.onclick = () => { closeDialogue(); openShopModal(); };
+        actions.appendChild(b);
+      } else if (npc.actionType === 'merit') {
+        const b = document.createElement('button');
+        b.className = 'pixel-btn small green';
+        b.textContent = '🙏 ทำบุญ (20฿ -> +พลังงาน & โชค)';
+        b.onclick = () => {
+          if (state.money >= 20) {
+            state.money -= 20;
+            state.energy = Math.min(state.maxEnergy, state.energy + 35);
+            state.luck += 1;
+            sound.sfxCoin();
+            showToast('🙏 ทำบุญเรียบร้อย! พลังงาน +35 และค่าโชค +1');
+            updateHUD();
+            closeDialogue();
+          } else {
+            showToast('⚠️ เงินไม่พอทำบุญ (ต้องการ 20 ฿)');
+          }
+        };
+        actions.appendChild(b);
+      }
+
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'pixel-btn small';
+      closeBtn.textContent = 'ลาก่อน (E)';
+      closeBtn.onclick = closeDialogue;
+      actions.appendChild(closeBtn);
+
+      dialogueBox.classList.remove('hidden');
+      sound.sfxClick();
+    }
+
+    function closeDialogue() {
+      dialogueBox.classList.add('hidden');
+      activeDialogueNpc = null;
+    }
+
+    // --------------------------------------------------------------------------
+    // 9. GAMEPLAY INTERACTIONS & ACTIVITIES (Rubber, Farming, Fishing, Animals)
+    // --------------------------------------------------------------------------
+    function getFacingTile() {
+      const cx = state.player.x + 16;
+      const cy = state.player.y + 18;
+      let tx = Math.floor(cx / TILE_SIZE);
+      let ty = Math.floor(cy / TILE_SIZE);
+      if (state.player.dir === 'up') ty -= 1;
+      if (state.player.dir === 'down') ty += 1;
+      if (state.player.dir === 'left') tx -= 1;
+      if (state.player.dir === 'right') tx += 1;
+      return { tx, ty, currentTx: Math.floor(cx / TILE_SIZE), currentTy: Math.floor(cy / TILE_SIZE) };
+    }
+
+    function consumeEnergy(cost) {
+      if (state.energy < cost) {
+        showToast('😫 พลังงานหมดแล้ว! กินอาหารหรือกลับไปนอนพักผ่อนที่เตียง');
+        return false;
+      }
+      state.energy = Math.max(0, state.energy - cost);
+      updateHUD();
+      return true;
+    }
+
+    // Handle [E] Interact (Talk to NPC, Use Stove/Bed/Shop/Market, Collect Animals/Forage)
+    function handleInteract() {
+      if (!dialogueBox.classList.contains('hidden')) {
+        closeDialogue();
+        return;
+      }
+      if (!modalBackdrop.classList.contains('hidden')) {
+        closeModal();
+        return;
+      }
+
+      const px = state.player.x + 16;
+      const py = state.player.y + 16;
+
+      // 1. Check nearby NPCs
+      for (const npc of npcs) {
+        const dist = Math.hypot((npc.x + 16) - px, (npc.y + 16) - py);
+        if (dist < 48) {
+          openNpcDialogue(npc);
+          return;
+        }
+      }
+
+      // 2. Check nearby Interactable Stations
+      for (const obj of interactables) {
+        const ox = obj.tx * TILE_SIZE + 16;
+        const oy = obj.ty * TILE_SIZE + 16;
+        if (Math.hypot(ox - px, oy - py) < 46) {
+          if (obj.type === 'stove') { openCookingModal(); return; }
+          if (obj.type === 'market') { openMarketModal(); return; }
+          if (obj.type === 'shop') { openShopModal(); return; }
+          if (obj.type === 'shipping_box') { openTradeModal('sell', '📦 กล่องส่งสินค้าหน้าบ้าน (ขายของทันที)'); return; }
+          if (obj.type === 'wardrobe') { openCustomizeModal(false); return; }
+          if (obj.type === 'merit') {
+            if (state.money >= 20) {
+              state.money -= 20;
+              state.energy = Math.min(state.maxEnergy, state.energy + 40);
+              state.luck += 1;
+              sound.sfxCoin();
+              showToast('🙏 ทำบุญไหว้พระ พลังงาน +40 และโชค +1');
+              updateHUD();
+            } else {
+              showToast('⚠️ ต้องการเงิน 20 ฿ สำหรับทำบุญ');
+            }
+            return;
+          }
+          if (obj.type === 'bed') {
+            sleepNextDay();
+            return;
+          }
+          if (obj.type === 'bicycle') {
+            state.onBicycle = !state.onBicycle;
+            sound.sfxClick();
+            showToast(state.onBicycle ? '🚲 ขึ้นขี่จักรยานบ้านนา (เคลื่อนที่เร็วขึ้น!)' : '🚲 จอดจักรยานเรียบร้อย');
+            return;
+          }
+          if (obj.type === 'house_upgrade') {
+            const needWood = state.houseLevel * 5;
+            const needMoney = state.houseLevel * 300;
+            if (getItemCount('wood') >= needWood && state.money >= needMoney) {
+              removeItem('wood', needWood);
+              state.money -= needMoney;
+              state.houseLevel++;
+              state.maxEnergy += 20;
+              state.energy = state.maxEnergy;
+              sound.sfxCook();
+              showToast(`🏠 อัปเกรดบ้านเป็น Lv.${state.houseLevel}! พลังงานสูงสุด +20`);
+              advanceQuest('upgrade_house', 1);
+              updateHUD();
+            } else {
+              showToast(`🏠 อัปเกรดบ้าน Lv.${state.houseLevel + 1} ต้องใช้ไม้ฟืน ${needWood} ท่อน และเงิน ${needMoney} ฿`);
+            }
+            return;
+          }
+          if (obj.type === 'school_board') {
+            state.luck += 1;
+            sound.sfxCoin();
+            showToast('📚 อ่านหนังสือเก่าในโรงเรียน ได้รับแรงบันดาลใจ (โชค +1)');
+            updateHUD();
+            return;
+          }
+          if (obj.type === 'fish_spot') {
+            startFishingProcess();
+            return;
+          }
+        }
+      }
+
+      // 3. Check nearby Farm Animals (Feed & Collect Eggs/Milk)
+      for (const ani of animals) {
+        if (Math.hypot((ani.x + 16) - px, (ani.y + 16) - py) < 44) {
+          if (!ani.fed) {
+            if (removeItem('animal_feed', 1)) {
+              ani.fed = true;
+              if (ani.type === 'cow') sound.sfxCow(); else sound.sfxBird();
+              showToast(`🌾 ให้อาหาร${ani.name}แล้ว!`);
+            } else {
+              showToast('⚠️ ไม่มีอาหารสัตว์ในกระเป๋า (ซื้อได้ที่ร้านชำลุงมั่น)');
+            }
+            return;
+          }
+          if (ani.hasProduct) {
+            ani.hasProduct = false;
+            const prod = ani.type === 'cow' ? 'milk' : 'egg';
+            addItem(prod, 1);
+            sound.sfxCoin();
+            showToast(`🧺 เก็บ${ITEMS[prod].name}จาก${ani.name}แล้ว!`);
+            return;
+          }
+          showToast(`🐾 ${ani.name}อิ่มแล้ว รอพรุ่งนี้เช้าเพื่อเก็บผลผลิตใหม่`);
+          return;
+        }
+      }
+
+      // 4. Check nearby Forage Items (Mushrooms, Bamboo Shoots, Herbs)
+      for (const node of forageNodes) {
+        if (!node.active) continue;
+        if (node.kind === 'wood' || node.kind === 'ore') continue; // requires axe
+        const nx = node.tx * TILE_SIZE + 16;
+        const ny = node.ty * TILE_SIZE + 16;
+        if (Math.hypot(nx - px, ny - py) < 42) {
+          if (!consumeEnergy(3)) return;
+          node.active = false;
+          addItem(node.kind, 1);
+          sound.sfxAction();
+          showToast(`🌿 เก็บของป่า: ${ITEMS[node.kind].name} +1`);
+          return;
+        }
+      }
+
+      // 5. Harvest Ripe Crops or Tap Ready Rubber Trees with [E]
+      const { tx, ty, currentTx, currentTy } = getFacingTile();
+      const tree = rubberTrees.find(t => Math.abs(t.tx - currentTx) <= 1 && Math.abs(t.ty - currentTy) <= 1);
+      if (tree) {
+        tapRubberTree(tree);
+        return;
+      }
+
+      const plot = farmPlots.find(p => (p.tx === tx && p.ty === ty) || (p.tx === currentTx && p.ty === currentTy));
+      if (plot && plot.crop && plot.stage >= 3) {
+        harvestCrop(plot);
+        return;
+      }
+    }
+
+    // Handle [Space] Tool / Activity Execution
+    function handleToolAction() {
+      // If fishing minigame is active, reel in!
+      if (state.fishing.active) {
+        state.fishing.cursorPos = Math.min(92, state.fishing.cursorPos + 11);
+        sound.playTone(620, 'sine', 0.05, 0.3);
+        return;
+      }
+      if (state.fishing.waiting) {
+        cancelFishing('ยกเลิกการตกปลา');
+        return;
+      }
+
+      const equipped = state.inventory[state.selectedSlot];
+      const toolId = equipped ? equipped.id : null;
+      const { tx, ty, currentTx, currentTy } = getFacingTile();
+      const px = state.player.x + 16;
+      const py = state.player.y + 16;
+
+      state.player.actionTimer = 0.28;
+
+      // 1. Rubber Tapping
+      const nearbyTree = rubberTrees.find(t => Math.hypot((t.tx * TILE_SIZE + 16) - px, (t.ty * TILE_SIZE + 16) - py) < 48);
+      if (nearbyTree) {
+        tapRubberTree(nearbyTree);
+        return;
+      }
+
+      // 2. Woodcutting / Mining in Forest
+      const nearbyNode = forageNodes.find(n => n.active && Math.hypot((n.tx * TILE_SIZE + 16) - px, (n.ty * TILE_SIZE + 16) - py) < 46);
+      if (nearbyNode) {
+        if ((nearbyNode.kind === 'wood' || nearbyNode.kind === 'ore') && toolId !== 'axe') {
+          showToast('🪓 กรุณาถือ "ขวาน & อีเตอร์" เพื่อตัดฟืนหรือขุดแร่');
+          return;
+        }
+        if (!consumeEnergy(5)) return;
+        nearbyNode.active = false;
+        solidGrid[nearbyNode.ty][nearbyNode.tx] = false;
+        addItem(nearbyNode.kind, 1 + (Math.random() < 0.25 ? 1 : 0));
+        sound.sfxAction();
+        showToast(`⛏️ ได้รับ ${ITEMS[nearbyNode.kind].name}!`);
+        return;
+      }
+
+      // 3. Fishing near Water / Pier
+      const nearWater = (worldGrid[ty]?.[tx] === 2) || (worldGrid[currentTy + 1]?.[currentTx] === 2) ||
+                        interactables.some(o => o.type === 'fish_spot' && Math.hypot((o.tx * TILE_SIZE + 16) - px, (o.ty * TILE_SIZE + 16) - py) < 52);
+      if (nearWater) {
+        if (toolId !== 'fishing_rod') {
+          showToast('🎣 กรุณาเลือก "เบ็ดตกปลา" ในแถบไอเทมก่อน');
+          return;
+        }
+        startFishingProcess();
+        return;
+      }
+
+      // 4. Rice Farming & Vegetable Gardening
+      const plot = farmPlots.find(p => (p.tx === tx && p.ty === ty) || (p.tx === currentTx && p.ty === currentTy));
+      if (plot) {
+        if (plot.crop && plot.stage >= 3) {
+          harvestCrop(plot);
+          return;
+        }
+        if (toolId === 'hoe') {
+          if (!plot.tilled) {
+            if (!consumeEnergy(4)) return;
+            plot.tilled = true;
+            worldGrid[plot.ty][plot.tx] = 5;
+            sound.sfxAction();
+            showToast('🚜 ไถพรวนดินเรียบร้อย พร้อมหว่านเมล็ด!');
+          } else {
+            showToast('ดินแปลงนี้ไถพรวนแล้ว หว่านเมล็ดได้เลย');
+          }
+          return;
+        }
+        if (toolId === 'rice_seed' || toolId === 'veg_seed') {
+          if (!plot.tilled) {
+            showToast('⚠️ ต้องใช้จอบไถดินก่อนหว่านเมล็ด!');
+            return;
+          }
+          if (plot.crop) {
+            showToast('แปลงนี้ปลูกพืชไว้แล้ว');
+            return;
+          }
+          if (removeItem(toolId, 1)) {
+            plot.crop = toolId === 'rice_seed' ? 'rice' : 'veg';
+            plot.stage = 1;
+            sound.sfxAction();
+            showToast(`🌱 หว่าน${toolId === 'rice_seed' ? 'เมล็ดข้าว' : 'เมล็ดผัก'}แล้ว อย่าลืมรดน้ำนะ!`);
+          }
+          return;
+        }
+        if (toolId === 'watering_can') {
+          if (!plot.tilled) {
+            showToast('⚠️ ไถดินและปลูกพืชก่อนรดน้ำ');
+            return;
+          }
+          if (!consumeEnergy(2)) return;
+          plot.watered = true;
+          sound.sfxSplash();
+          showToast('💧 รดน้ำเรียบร้อย พืชจะเติบโตในวันถัดไป (หรือเมื่อเวลาผ่านไป)');
+          return;
+        }
+        showToast('💡 ถือจอบเพื่อไถดิน, เมล็ดเพื่อปลูก, หรือบัวรดน้ำเพื่อรดน้ำ');
+        return;
+      }
+
+      // General swing animation
+      sound.sfxAction();
+    }
+
+    function tapRubberTree(tree) {
+      const equipped = state.inventory[state.selectedSlot];
+      if (!tree.ready) {
+        showToast('🌳 ต้นยางต้นนี้เพิ่งกรีดไป กำลังพักฟื้นน้ำยาง (รอวันถัดไป)');
+        return;
+      }
+      if (equipped?.id !== 'rubber_knife') {
+        showToast('🔪 กรุณาถือ "มีดกรีดยาง" ในแถบไอเทมเพื่อกรีดยาง');
+        return;
+      }
+      if (!consumeEnergy(5)) return;
+      tree.ready = false;
+      tree.cooldown = 1;
+      state.player.actionTimer = 0.35;
+      sound.sfxAction();
+      const yieldAmt = 1 + (Math.random() < (0.15 + state.luck * 0.05) ? 1 : 0);
+      addItem('latex', yieldAmt);
+      showToast(`🥛 กรีดยางพาราสำเร็จ! เก็บน้ำยางสด +${yieldAmt} ถ้วย`);
+      advanceQuest('latex', yieldAmt);
+    }
+
+    function harvestCrop(plot) {
+      if (!consumeEnergy(3)) return;
+      const itemGain = plot.crop === 'rice' ? 'rice' : 'vegetable';
+      const qty = 1 + (Math.random() < (0.2 + state.luck * 0.04) ? 1 : 0);
+      addItem(itemGain, qty);
+      sound.sfxCoin();
+      showToast(`🌾 เก็บเกี่ยว${ITEMS[itemGain].name} +${qty}!`);
+      if (itemGain === 'rice') advanceQuest('rice', qty);
+      plot.crop = null;
+      plot.stage = 0;
+      plot.watered = false;
+      plot.tilled = false;
+      worldGrid[plot.ty][plot.tx] = 4;
+    }
+
+    // --------------------------------------------------------------------------
+    // 10. FISHING MINIGAME SYSTEM
+    // --------------------------------------------------------------------------
+    function startFishingProcess() {
+      if (state.fishing.waiting || state.fishing.active) return;
+      if (!consumeEnergy(5)) return;
+      const usedBait = removeItem('bait', 1);
+      state.fishing.waiting = true;
+      state.fishing.waitTimer = usedBait ? (1.2 + Math.random() * 1.2) : (2.4 + Math.random() * 2.0);
+      sound.sfxSplash();
+      showToast(usedBait ? '🎣 โยนเบ็ดพร้อมเหยื่อ... รอปลากินเบ็ด!' : '🎣 โยนเบ็ดลงน้ำ... รอปลากินเบ็ด!');
+    }
+
+    function cancelFishing(reason) {
+      state.fishing.waiting = false;
+      state.fishing.active = false;
+      document.getElementById('fishing-overlay').classList.add('hidden');
+      if (reason) showToast(reason);
+    }
+
+    function triggerFishBite() {
+      state.fishing.waiting = false;
+      state.fishing.active = true;
+      state.fishing.zonePos = 35;
+      state.fishing.zoneWidth = Math.min(42, 26 + state.luck * 2);
+      state.fishing.zoneVel = 0.42;
+      state.fishing.cursorPos = 45;
+      state.fishing.progress = 38;
+      sound.playTone(780, 'square', 0.15, 0.6, 1040);
+      document.getElementById('fishing-overlay').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-fish-reel').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (state.fishing.active) {
+        state.fishing.cursorPos = Math.min(92, state.fishing.cursorPos + 12);
+        sound.playTone(620, 'sine', 0.05, 0.3);
+      }
+    });
+
+    function updateFishingMinigame(dt) {
+      if (state.fishing.waiting) {
+        state.fishing.waitTimer -= dt;
+        if (state.fishing.waitTimer <= 0) {
+          triggerFishBite();
+        }
+        return;
+      }
+      if (!state.fishing.active) return;
+
+      // Move green target zone back & forth
+      state.fishing.zonePos += state.fishing.zoneVel * 60 * dt;
+      if (state.fishing.zonePos <= 4 || state.fishing.zonePos + state.fishing.zoneWidth >= 96) {
+        state.fishing.zoneVel *= -1;
+      }
+
+      // Gravity pulls cursor left
+      state.fishing.cursorPos = Math.max(2, state.fishing.cursorPos - 26 * dt);
+
+      const inZone = state.fishing.cursorPos >= state.fishing.zonePos &&
+                     state.fishing.cursorPos <= (state.fishing.zonePos + state.fishing.zoneWidth);
+
+      if (inZone) {
+        state.fishing.progress += 26 * dt;
+      } else {
+        state.fishing.progress -= 18 * dt;
+      }
+
+      document.getElementById('fish-target-zone').style.left = state.fishing.zonePos + '%';
+      document.getElementById('fish-target-zone').style.width = state.fishing.zoneWidth + '%';
+      document.getElementById('fish-cursor').style.left = state.fishing.cursorPos + '%';
+      document.getElementById('fish-progress-fill').style.width = Math.max(0, Math.min(100, state.fishing.progress)) + '%';
+
+      if (state.fishing.progress >= 100) {
+        state.fishing.active = false;
+        document.getElementById('fishing-overlay').classList.add('hidden');
+        const isRare = Math.random() < (0.28 + state.luck * 0.05);
+        const caughtId = isRare ? 'fish_rare' : 'fish_common';
+        addItem(caughtId, 1);
+        sound.sfxCoin();
+        showToast(`🐟 ยอดเยี่ยม! จับได้ "${ITEMS[caughtId].name}"!`);
+        advanceQuest('fish', 1);
+      } else if (state.fishing.progress <= 0) {
+        cancelFishing('💨 ปลาหลุดเบ็ดไปแล้ว ลองใหม่อีกครั้งนะ!');
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 11. DAY / NIGHT CYCLE, WEATHER & SLEEP SYSTEM
+    // --------------------------------------------------------------------------
+    function sleepNextDay() {
+      state.day += 1;
+      state.timeMinutes = 360; // Reset to 06:00 AM
+      state.energy = state.maxEnergy;
+      // Randomize Weather & Daily Hot Market Item
+      const r = Math.random();
+      state.weather = r < 0.22 ? 'rain' : (r < 0.45 ? 'fog' : 'sunny');
+      pickDailyHotItem();
+
+      // Recover Rubber Trees
+      rubberTrees.forEach(t => {
+        t.ready = true;
+        t.cooldown = 0;
+      });
+
+      // Grow Watered Crops (or rain watered crops)
+      farmPlots.forEach(p => {
+        if (p.crop && (p.watered || state.weather === 'rain')) {
+          p.stage = Math.min(3, p.stage + 1);
+          p.watered = false;
+        }
+      });
+
+      // Reset Animals
+      animals.forEach(a => {
+        if (a.fed) a.hasProduct = true;
+        a.fed = false;
+      });
+
+      // Respawn Forage Nodes
+      forageNodes.forEach(n => {
+        if (!n.active && Math.random() < 0.65) {
+          n.active = true;
+          if (n.kind === 'wood' || n.kind === 'ore') solidGrid[n.ty][n.tx] = true;
+        }
+      });
+
+      sound.sfxRooster();
+      saveGame(true);
+      updateHUD();
+      showToast(`🌅 เช้าวันที่ ${state.day} แล้ว! ไก่ขันปลุกยามเช้า & บันทึกเกมอัตโนมัติ`);
+    }
+
+    // --------------------------------------------------------------------------
+    // 12. INPUT HANDLING (KEYBOARD + VIRTUAL JOYSTICK)
+    // --------------------------------------------------------------------------
+    const keys = {};
+    const joyVec = { x: 0, y: 0 };
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+
+      if (state.screen !== 'playing') return;
+
+      if (k === 'e') handleInteract();
+      if (k === ' ') {
+        e.preventDefault();
+        handleToolAction();
+      }
+      if (k === 'i') {
+        if (modalBackdrop.classList.contains('hidden')) openInventoryModal();
+        else closeModal();
+      }
+      if (k === 'm') {
+        if (modalBackdrop.classList.contains('hidden')) openWorldMapModal();
+        else closeModal();
+      }
+      if (k === 'escape') {
+        if (!dialogueBox.classList.contains('hidden')) closeDialogue();
+        else if (!modalBackdrop.classList.contains('hidden')) closeModal();
+        else openSettingsModal();
+      }
+      if (k >= '1' && k <= '8') {
+        state.selectedSlot = Number(k) - 1;
+        renderHotbar();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    // Mobile Virtual Joystick Setup
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyActive = false;
+
+    const updateJoystick = (clientX, clientY) => {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joyVec.x = dx / maxR;
+      joyVec.y = dy / maxR;
+    };
+
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joyActive = true;
+      joyZone.setPointerCapture(e.pointerId);
+      updateJoystick(e.clientX, e.clientY);
+    });
+
+    joyZone.addEventListener('pointermove', (e) => {
+      if (!joyActive) return;
+      updateJoystick(e.clientX, e.clientY);
+    });
+
+    const resetJoystick = () => {
+      joyActive = false;
+      joyVec.x = 0;
+      joyVec.y = 0;
+      joyKnob.style.transform = 'translate(-50%, -50%)';
+    };
+
+    joyZone.addEventListener('pointerup', resetJoystick);
+    joyZone.addEventListener('pointercancel', resetJoystick);
+
+    document.getElementById('touch-btn-interact').addEventListener('click', () => handleInteract());
+    document.getElementById('touch-btn-action').addEventListener('click', handleToolAction);
+    document.getElementById('touch-btn-inv').addEventListener('click', openInventoryModal);
+    const touchRunBtn = document.getElementById('touch-btn-run');
+    touchRunBtn.addEventListener('pointerdown', () => { state.player.isRunning = true; });
+    touchRunBtn.addEventListener('pointerup', () => { state.player.isRunning = false; });
+
+    // HUD Quick Buttons
+    document.getElementById('hud-btn-inv').addEventListener('click', openInventoryModal);
+    document.getElementById('hud-btn-map').addEventListener('click', () => openWorldMapModal());
+    document.getElementById('minimap-box').addEventListener('click', () => openWorldMapModal());
+    document.getElementById('hud-btn-save').addEventListener('click', () => saveGame(false));
+    document.getElementById('hud-btn-menu').addEventListener('click', openSettingsModal);
+
+    // --------------------------------------------------------------------------
+    // 13. SCREEN TRANSITIONS & 2-PART CINEMATIC CUTSCENE
+    // --------------------------------------------------------------------------
+    function switchScreen(target) {
+      state.screen = target;
+      document.getElementById('splash-screen').classList.toggle('hidden', target !== 'splash');
+      document.getElementById('cutscene-screen').classList.toggle('hidden', target !== 'cutscene');
+      document.getElementById('main-menu-screen').classList.toggle('hidden', target !== 'menu');
+      document.getElementById('hud-layer').classList.toggle('hidden', target !== 'playing');
+
+      const showTouch = (target === 'playing') && state.settings.showMobileControls;
+      document.getElementById('mobile-controls').classList.toggle('hidden', !showTouch);
+    }
+
+    let cutsceneTimers = [];
+    function playIntroCutscenes() {
+      sound.init();
+      sound.sfxClick();
+      sound.startRuralMusic();
+      switchScreen('cutscene');
+
+      const line1 = document.getElementById('cutscene-line-1');
+      const line2 = document.getElementById('cutscene-line-2');
+
+      const clearTimers = () => {
+        cutsceneTimers.forEach(t => clearTimeout(t));
+        cutsceneTimers = [];
+      };
+
+      const finishCutscene = () => {
+        clearTimers();
+        line1.classList.remove('cutscene-visible');
+        line2.classList.remove('cutscene-visible');
+        switchScreen('menu');
+      };
+
+      document.getElementById('btn-skip-cutscene').onclick = finishCutscene;
+
+      // Scene 1: Creator Name "ภีม"
+      line1.textContent = 'สร้างและพัฒนาโดย : ภีม';
+      line2.textContent = 'THAI PIXEL LIFE • ชีวิตบ้านนา';
+      cutsceneTimers.push(setTimeout(() => {
+        line1.classList.add('cutscene-visible');
+        line2.classList.add('cutscene-visible');
+        sound.playTone(523.25, 'triangle', 0.4, 0.4);
+      }, 200));
+
+      // Fade out Scene 1
+      cutsceneTimers.push(setTimeout(() => {
+        line1.classList.remove('cutscene-visible');
+        line2.classList.remove('cutscene-visible');
+      }, 2700));
+
+      // Scene 2: "เกมนี้ยังอยู่ในช่วงพัฒนา"
+      cutsceneTimers.push(setTimeout(() => {
+        line1.textContent = 'เกมนี้ยังอยู่ในช่วงพัฒนา';
+        line2.textContent = 'ขอบคุณที่ร่วมทดสอบและสัมผัสวิถีชีวิตชนบทไทย';
+        line1.classList.add('cutscene-visible');
+        line2.classList.add('cutscene-visible');
+        sound.playTone(659.25, 'triangle', 0.4, 0.4);
+      }, 3600));
+
+      // Transition to Main Menu
+      cutsceneTimers.push(setTimeout(finishCutscene, 6400));
+    }
+
+    document.getElementById('btn-play-intro').addEventListener('click', playIntroCutscenes);
+
+    // Main Menu Buttons
+    document.getElementById('btn-toggle-mode').addEventListener('click', () => {
+      state.mode = state.mode === 'story' ? 'free' : 'story';
+      document.getElementById('menu-mode-label').textContent =
+        state.mode === 'story' ? 'STORY MODE (เนื้อเรื่อง)' : 'FREE MODE (เล่นอิสระ)';
+      sound.sfxClick();
+    });
+
+    document.getElementById('btn-new-game').addEventListener('click', () => {
+      openCustomizeModal(true);
+    });
+
+    function startNewGameSession() {
+      generateWorld();
+      state.day = 1;
+      state.timeMinutes = 360;
+      state.weather = 'sunny';
+      state.money = 500;
+      state.energy = 100;
+      state.maxEnergy = 100;
+      state.luck = 0;
+      state.houseLevel = 1;
+      state.questIndex = 0;
+      state.questProgress = 0;
+      pickDailyHotItem();
+      state.player.x = 44 * TILE_SIZE;
+      state.player.y = 43 * TILE_SIZE;
+      state.inventory = [
+        { id: 'hoe', count: 1 },
+        { id: 'watering_can', count: 1 },
+        { id: 'rubber_knife', count: 1 },
+        { id: 'fishing_rod', count: 1 },
+        { id: 'axe', count: 1 },
+        { id: 'rice_seed', count: 4 },
+        { id: 'veg_seed', count: 3 },
+        { id: 'animal_feed', count: 5 },
+        { id: 'bait', count: 3 }
+      ];
+      switchScreen('playing');
+      renderHotbar();
+      updateHUD();
+      saveGame(true);
+      showToast(state.mode === 'story'
+        ? '🌾 เริ่มต้นโหมดเนื้อเรื่อง! เดินไปคุยกับผู้ใหญ่บ้านทางทิศตะวันออก'
+        : '🌿 เริ่มต้นโหมดอิสระ! ใช้ชีวิตในชนบทไทยได้ตามใจชอบ');
+    }
+
+    document.getElementById('btn-continue-game').addEventListener('click', () => {
+      if (loadGame()) {
+        switchScreen('playing');
+        renderHotbar();
+        updateHUD();
+        showToast('💾 โหลดเซฟเกมสำเร็จ! ยินดีต้อนรับกลับมา');
+      } else {
+        showToast('⚠️ ยังไม่มีข้อมูลเซฟ กรุณากด "เริ่มเกมใหม่"');
+      }
+    });
+
+    document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+    document.getElementById('btn-open-howto').addEventListener('click', openHowToModal);
+    document.getElementById('btn-open-credits').addEventListener('click', openCreditsModal);
+
+    // --------------------------------------------------------------------------
+    // 14. CANVAS RENDERING LOOP (Menu Scenic Pixel Art + Top-down World)
+    // --------------------------------------------------------------------------
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const miniCanvas = document.getElementById('minimap-canvas');
+    const miniCtx = miniCanvas.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      ctx.imageSmoothingEnabled = false;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Render Pixel Art Thai Countryside Panorama for Splash & Main Menu
+    function renderMenuScenicBackground(time) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const px = 4; // Chunky pixel art grain
+
+      // Sky gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.65);
+      skyGrad.addColorStop(0, '#3a86ff');
+      skyGrad.addColorStop(0.6, '#8ecae6');
+      skyGrad.addColorStop(1, '#ffd166');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Sun
+      ctx.fillStyle = '#fff3b0';
+      ctx.fillRect(Math.floor(w * 0.72), Math.floor(h * 0.16), 44, 44);
+
+      // Drifting Pixel Clouds
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      for (let i = 0; i < 4; i++) {
+        const cx = ((i * 280 + time * 18) % (w + 160)) - 80;
+        const cy = 50 + i * 34;
+        ctx.fillRect(cx, cy, 72, 16);
+        ctx.fillRect(cx + 12, cy - 10, 44, 12);
+      }
+
+      // Distant Blue-Green Mountains
+      ctx.fillStyle = '#3d5a80';
+      for (let x = 0; x < w; x += px) {
+        const mh = Math.sin(x * 0.004) * 55 + Math.cos(x * 0.011) * 30 + 110;
+        ctx.fillRect(x, Math.floor(h * 0.56 - mh), px, mh + 40);
+      }
+
+      // Lush Rice Paddy Fields
+      ctx.fillStyle = '#52b788';
+      ctx.fillRect(0, Math.floor(h * 0.55), w, h * 0.45);
+      ctx.fillStyle = '#74c69d';
+      for (let row = 0; row < 6; row++) {
+        const ry = Math.floor(h * 0.58 + row * 28);
+        ctx.fillRect(0, ry, w, 12);
+      }
+
+      // Swaying Rice Stalks
+      ctx.fillStyle = '#e9c46a';
+      const sway = Math.sin(time * 3) * 3;
+      for (let x = 12; x < w; x += 24) {
+        ctx.fillRect(x + sway, Math.floor(h * 0.68), 4, 14);
+        ctx.fillRect(x + 8 + sway, Math.floor(h * 0.74), 4, 14);
+      }
+
+      // Traditional Thai Stilt House (บ้านทรงไทย) on Left
+      const hx = Math.floor(w * 0.16);
+      const hy = Math.floor(h * 0.46);
+      // Stilts
+      ctx.fillStyle = '#582f0e';
+      ctx.fillRect(hx + 12, hy + 48, 8, 36);
+      ctx.fillRect(hx + 76, hy + 48, 8, 36);
+      // Wooden Wall
+      ctx.fillStyle = '#b08968';
+      ctx.fillRect(hx + 8, hy + 20, 80, 32);
+      // Window
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(hx + 24, hy + 28, 14, 14);
+      ctx.fillRect(hx + 58, hy + 28, 14, 14);
+      // Thai Gable Roof
+      ctx.fillStyle = '#9b2226';
+      for (let r = 0; r < 24; r += 4) {
+        ctx.fillRect(hx - 6 + r, hy + 20 - r, 108 - r * 2, 4);
+      }
+
+      // Sugar Palm Trees (ต้นตาล) on Right
+      const drawPalm = (tx, ty) => {
+        ctx.fillStyle = '#6f4518';
+        ctx.fillRect(tx, ty, 10, 95);
+        ctx.fillStyle = '#2d6a4f';
+        ctx.fillRect(tx - 24, ty - 8, 58, 10);
+        ctx.fillRect(tx - 16, ty - 18, 42, 10);
+        ctx.fillRect(tx - 6, ty - 24, 22, 8);
+      };
+      drawPalm(Math.floor(w * 0.78), Math.floor(h * 0.43));
+      drawPalm(Math.floor(w * 0.86), Math.floor(h * 0.47));
+    }
+
+    // Update World Logic (Movement, Collision, Time, Animals, NPCs)
+    let stepSoundTimer = 0;
+    let rainDrops = Array.from({ length: 90 }, () => ({
+      x: Math.random() * 1400,
+      y: Math.random() * 900,
+      speed: 380 + Math.random() * 180
+    }));
+
+    function updatePlayingWorld(dt, nowSec) {
+      // Advance In-Game Clock (1 real sec = 1.5 game minutes)
+      state.timeMinutes += dt * 1.5;
+      if (state.timeMinutes >= 1440) {
+        passMidnight();
+      }
+
+      // Ambient Sounds based on Time & Weather
+      if (Math.random() < dt * 0.18) {
+        const hrs = Math.floor(state.timeMinutes / 60);
+        if (hrs >= 19 || hrs <= 4) sound.sfxCricket();
+        else if (hrs >= 5 && hrs <= 9) sound.sfxBird();
+      }
+
+      // Update Fishing Minigame if active
+      updateFishingMinigame(dt);
+
+      // Player Movement (Locked while dialogue, modal, or fishing active)
+      const canMove = dialogueBox.classList.contains('hidden') &&
+                      modalBackdrop.classList.contains('hidden') &&
+                      !state.fishing.active && !state.fishing.waiting;
+
+      let mx = 0;
+      let my = 0;
+      if (canMove) {
+        if (keys['w'] || keys['arrowup']) my -= 1;
+        if (keys['s'] || keys['arrowdown']) my += 1;
+        if (keys['a'] || keys['arrowleft']) mx -= 1;
+        if (keys['d'] || keys['arrowright']) mx += 1;
+
+        if (Math.hypot(joyVec.x, joyVec.y) > 0.15) {
+          mx = joyVec.x;
+          my = joyVec.y;
+        }
+      }
+
+      const running = keys['shift'] || state.player.isRunning;
+      let speed = state.onBicycle ? 215 : (running ? 165 : 112);
+      if (window.carSpeed) speed = carSpeed(speed, mx || my ? dt : 0);
+
+      if (mx !== 0 || my !== 0) {
+        const len = Math.hypot(mx, my);
+        mx /= len;
+        my /= len;
+
+        if (Math.abs(mx) > Math.abs(my)) {
+          state.player.dir = mx < 0 ? 'left' : 'right';
+        } else {
+          state.player.dir = my < 0 ? 'up' : 'down';
+        }
+
+        const nextX = state.player.x + mx * speed * dt;
+        const nextY = state.player.y + my * speed * dt;
+
+        // Collision Box Check (Feet bounding box)
+        const canWalkTo = (wx, wy) => {
+          const left = Math.floor((wx + 7) / TILE_SIZE);
+          const right = Math.floor((wx + 24) / TILE_SIZE);
+          const top = Math.floor((wy + 16) / TILE_SIZE);
+          const bottom = Math.floor((wy + 30) / TILE_SIZE);
+          return !solidGrid[top]?.[left] && !solidGrid[top]?.[right] &&
+                 !solidGrid[bottom]?.[left] && !solidGrid[bottom]?.[right];
+        };
+
+        if (canWalkTo(nextX, state.player.y)) state.player.x = nextX;
+        if (canWalkTo(state.player.x, nextY)) state.player.y = nextY;
+
+        state.player.animTimer += dt * (running ? 11 : 7);
+        state.player.frame = Math.floor(state.player.animTimer) % 4;
+
+        stepSoundTimer -= dt;
+        if (stepSoundTimer <= 0) {
+          const tx = Math.floor((state.player.x + 16) / TILE_SIZE);
+          const ty = Math.floor((state.player.y + 24) / TILE_SIZE);
+          sound.sfxStep(worldGrid[ty]?.[tx] === 1);
+          stepSoundTimer = running ? 0.24 : 0.34;
+        }
+      } else {
+        state.player.frame = 0;
+      }
+
+      if (state.player.actionTimer > 0) {
+        state.player.actionTimer -= dt;
+      }
+
+      // Wander Farm Animals inside Pen
+      animals.forEach(a => {
+        a.timer += dt;
+        if (a.timer > 2.2) {
+          a.timer = 0;
+          a.dir = Math.random() < 0.5 ? -1 : 1;
+          a.moving = Math.random() < 0.65;
+        }
+        if (a.moving) {
+          const nx = a.x + a.dir * 24 * dt;
+          const tx = Math.floor((nx + 16) / TILE_SIZE);
+          const ty = Math.floor((a.y + 20) / TILE_SIZE);
+          if (tx > 38 && tx < 58 && !solidGrid[ty]?.[tx]) {
+            a.x = nx;
+          } else {
+            a.dir *= -1;
+          }
+        }
+      });
+
+      // Context Prompt Detection
+      updateContextPrompt();
+      updateHUD();
+    }
+
+    function updateContextPrompt() {
+      const promptEl = document.getElementById('context-prompt');
+      const px = state.player.x + 16;
+      const py = state.player.y + 16;
+
+      const setPromptWithIcon = (svgPath, fill, text) => {
+        promptEl.innerHTML = `<svg class="pixel-icon-svg" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="${svgPath}" fill="${fill}"/></svg><span>${text}</span>`;
+        promptEl.classList.remove('hidden');
+      };
+
+      const speechIcon = 'M2 2H14V11H7L4 14V11H2V2Z';
+      const handIcon = 'M6 1H8V6H11V7H13V12H11V15H5V12H3V8H5V9H6V1Z';
+
+      for (const npc of npcs) {
+        if (Math.hypot((npc.x + 16) - px, (npc.y + 16) - py) < 48) {
+          setPromptWithIcon(speechIcon, '#ffd166', `กด [E] โต้ตอบกับ ${npc.name}`);
+          return;
+        }
+      }
+      for (const obj of interactables) {
+        if (Math.hypot((obj.tx * TILE_SIZE + 16) - px, (obj.ty * TILE_SIZE + 16) - py) < 46) {
+          setPromptWithIcon(handIcon, '#95d5b2', `กด [E] โต้ตอบ: ${obj.name}`);
+          return;
+        }
+      }
+      for (const tree of rubberTrees) {
+        if (Math.hypot((tree.tx * TILE_SIZE + 16) - px, (tree.ty * TILE_SIZE + 16) - py) < 48) {
+          setPromptWithIcon(handIcon, tree.ready ? '#95d5b2' : '#adb5bd', tree.ready ? 'กด [Space] ตอบโต้: กรีดยางพารา' : 'ต้นยางกำลังพักฟื้น');
+          return;
+        }
+      }
+      for (const ani of animals) {
+        if (Math.hypot((ani.x + 16) - px, (ani.y + 16) - py) < 44) {
+          const label = !ani.fed ? `กด [E] โต้ตอบ: ให้อาหาร${ani.name}` : (ani.hasProduct ? `กด [E] โต้ตอบ: เก็บผลผลิตจาก${ani.name}` : ani.name);
+          setPromptWithIcon(handIcon, '#ffd166', label);
+          return;
+        }
+      }
+      promptEl.classList.add('hidden');
+    }
+
+    // Render Top-Down Pixel World
+    function renderPlayingWorld(nowSec) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Camera centered on player
+      const camX = Math.max(0, Math.min(MAP_W * TILE_SIZE - w, Math.floor(state.player.x + 16 - w / 2)));
+      const camY = Math.max(0, Math.min(MAP_H * TILE_SIZE - h, Math.floor(state.player.y + 16 - h / 2)));
+
+      const startCol = Math.max(0, Math.floor(camX / TILE_SIZE));
+      const endCol = Math.min(MAP_W - 1, Math.ceil((camX + w) / TILE_SIZE));
+      const startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
+      const endRow = Math.min(MAP_H - 1, Math.ceil((camY + h) / TILE_SIZE));
+
+      // 1. Draw Terrain Tiles
+      for (let r = startRow; r <= endRow; r++) {
+        for (let c = startCol; c <= endCol; c++) {
+          const sx = c * TILE_SIZE - camX;
+          const sy = r * TILE_SIZE - camY;
+          const t = worldGrid[r][c];
+
+          if (t === 0) {
+            // Vibrant Grass with subtle pixel variation
+            ctx.fillStyle = ((r + c) % 2 === 0) ? '#6a994e' : '#639148';
+            ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+            // Animated grass blades
+            if ((r * 7 + c * 13) % 5 === 0) {
+              const sway = Math.sin(nowSec * 3 + c) * 2;
+              ctx.fillStyle = '#a7c957';
+              ctx.fillRect(sx + 10 + sway, sy + 12, 2, 6);
+              ctx.fillRect(sx + 15 + sway, sy + 14, 2, 5);
+            }
+          } else if (t === 1) {
+            // Rural Dirt Road
+            ctx.fillStyle = '#d4a373';
+            ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#bc8a5f';
+            if ((r + c) % 3 === 0) ctx.fillRect(sx + 8, sy + 10, 4, 4);
+          } else if (t === 2) {
+            // Animated River Water
+            ctx.fillStyle = '#219ebc';
+            ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+            const ripple = Math.sin(nowSec * 3.5 + r + c * 0.5) * 4;
+            ctx.fillStyle = '#8ecae6';
+            ctx.fillRect(sx + 6 + ripple, sy + 12, 12, 2);
+          } else if (t === 3) {
+            // Wooden Pier
+            ctx.fillStyle = '#7f4f24';
+            ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#582f0e';
+            ctx.fillRect(sx, sy + 14, TILE_SIZE, 2);
+          } else if (t === 4 || t === 5) {
+            // Farm Plot (Untilled vs Tilled)
+            ctx.fillStyle = t === 5 ? '#582f0e' : '#9c6644';
+            ctx.fillRect(sx + 2, sy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            if (t === 5) {
+              ctx.fillStyle = '#3d1e08';
+              ctx.fillRect(sx + 4, sy + 8, TILE_SIZE - 8, 3);
+              ctx.fillRect(sx + 4, sy + 18, TILE_SIZE - 8, 3);
+            }
+          } else if (t === 6) {
+            // Brick Plaza
+            ctx.fillStyle = '#e9c46a';
+            ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = '#d4a373';
+            ctx.strokeRect(sx + 1, sy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          }
+        }
+      }
+
+      // 2. Draw Crops on Farm Plots
+      farmPlots.forEach(p => {
+        if (!p.crop) return;
+        const sx = p.tx * TILE_SIZE - camX;
+        const sy = p.ty * TILE_SIZE - camY;
+        if (sx < -32 || sx > w || sy < -32 || sy > h) return;
+
+        if (p.watered) {
+          ctx.fillStyle = 'rgba(20, 40, 80, 0.35)';
+          ctx.fillRect(sx + 2, sy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        }
+
+        const sway = Math.sin(nowSec * 3 + p.tx) * 2;
+        if (p.stage === 1) {
+          ctx.fillStyle = '#95d5b2';
+          ctx.fillRect(sx + 10, sy + 16, 3, 6);
+          ctx.fillRect(sx + 18, sy + 16, 3, 6);
+        } else if (p.stage === 2) {
+          ctx.fillStyle = '#52b788';
+          ctx.fillRect(sx + 8 + sway, sy + 10, 4, 14);
+          ctx.fillRect(sx + 18 + sway, sy + 10, 4, 14);
+        } else {
+          // Stage 3: Ripe Golden Rice or Lush Vegetables!
+          ctx.fillStyle = p.crop === 'rice' ? '#ffd166' : '#2d6a4f';
+          ctx.fillRect(sx + 6 + sway, sy + 6, 6, 18);
+          ctx.fillRect(sx + 18 + sway, sy + 6, 6, 18);
+          if (p.crop === 'veg') {
+            ctx.fillStyle = '#e63946';
+            ctx.fillRect(sx + 8, sy + 10, 4, 4);
+            ctx.fillRect(sx + 19, sy + 12, 4, 4);
+          }
+        }
+      });
+
+      // 3. Draw Interactable Stations & Forage Nodes
+      interactables.forEach(obj => {
+        const sx = obj.tx * TILE_SIZE - camX;
+        const sy = obj.ty * TILE_SIZE - camY;
+        if (sx < -40 || sx > w || sy < -40 || sy > h) return;
+
+        if (obj.type === 'stove') {
+          ctx.fillStyle = '#6c757d';
+          ctx.fillRect(sx + 4, sy + 8, 24, 18);
+          ctx.fillStyle = '#ff5400';
+          ctx.fillRect(sx + 10, sy + 14, 12, 8);
+        } else if (obj.type === 'bed') {
+          ctx.fillStyle = '#8d5b4c';
+          ctx.fillRect(sx + 2, sy + 4, 28, 24);
+          ctx.fillStyle = '#e63946';
+          ctx.fillRect(sx + 4, sy + 10, 24, 16);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(sx + 6, sy + 6, 10, 6);
+        } else if (obj.type === 'wardrobe') {
+          ctx.fillStyle = '#6f4518';
+          ctx.fillRect(sx + 5, sy + 2, 22, 26);
+          ctx.fillStyle = '#ffd166';
+          ctx.fillRect(sx + 14, sy + 14, 2, 4);
+        } else if (obj.type === 'shipping_box') {
+          ctx.fillStyle = '#bc6c25';
+          ctx.fillRect(sx + 4, sy + 8, 24, 18);
+          ctx.fillStyle = '#ffd166';
+          ctx.fillRect(sx + 4, sy + 6, 24, 4);
+          ctx.fillStyle = '#e63946';
+          ctx.fillRect(sx + 13, sy + 13, 6, 6);
+        } else if (obj.type === 'bicycle') {
+          ctx.fillStyle = '#e63946';
+          ctx.fillRect(sx + 8, sy + 12, 16, 4);
+          ctx.fillStyle = '#111';
+          ctx.fillRect(sx + 4, sy + 16, 8, 8);
+          ctx.fillRect(sx + 20, sy + 16, 8, 8);
+        } else if (obj.type === 'merit') {
+          ctx.fillStyle = '#ffd166';
+          ctx.fillRect(sx + 8, sy + 6, 16, 20);
+        }
+      });
+
+      forageNodes.forEach(n => {
+        if (!n.active) return;
+        const sx = n.tx * TILE_SIZE - camX;
+        const sy = n.ty * TILE_SIZE - camY;
+        if (sx < -32 || sx > w || sy < -32 || sy > h) return;
+        ctx.drawImage(art.getItemIcon(n.kind), sx, sy);
+      });
+
+      // 4. Draw Buildings (Thai Stilt Houses, Temple, Market, School)
+      buildings.forEach(b => {
+        const sx = b.tx * TILE_SIZE - camX;
+        const sy = b.ty * TILE_SIZE - camY;
+        const bw = b.w * TILE_SIZE;
+        const bh = b.h * TILE_SIZE;
+        if (sx + bw < 0 || sx > w || sy + bh < 0 || sy > h) return;
+
+        // Drop Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(sx + 6, sy + 8, bw, bh);
+
+        // Walls
+        ctx.fillStyle = b.wallColor;
+        ctx.fillRect(sx, sy + 18, bw, bh - 18);
+
+        // Roof
+        ctx.fillStyle = b.roofColor;
+        ctx.fillRect(sx - 4, sy, bw + 8, 24);
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.fillRect(sx - 2, sy + 2, bw + 4, 4);
+
+        // Door & Windows
+        ctx.fillStyle = '#3d1e08';
+        ctx.fillRect(sx + Math.floor(bw / 2) - 8, sy + bh - 22, 16, 22);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(sx + 12, sy + 28, 12, 12);
+        ctx.fillRect(sx + bw - 24, sy + 28, 12, 12);
+
+        // Building Signboard
+        ctx.fillStyle = 'rgba(20, 14, 9, 0.8)';
+        ctx.fillRect(sx + bw / 2 - 44, sy - 16, 88, 15);
+        ctx.fillStyle = '#ffd166';
+        ctx.font = 'bold 11px Chakra Petch, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(b.label, sx + bw / 2, sy - 5);
+      });
+
+      // 5. Draw Rubber Trees (สวนยางพารา)
+      rubberTrees.forEach(t => {
+        const sx = t.tx * TILE_SIZE - camX;
+        const sy = t.ty * TILE_SIZE - camY;
+        if (sx < -48 || sx > w + 48 || sy < -64 || sy > h + 48) return;
+
+        // Tree Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fillRect(sx + 4, sy + 24, 24, 8);
+        // Trunk
+        ctx.fillStyle = '#7f5539';
+        ctx.fillRect(sx + 11, sy - 6, 10, 34);
+        // Tapping Cut & Latex Cup
+        ctx.fillStyle = t.ready ? '#ffffff' : '#6c757d';
+        ctx.fillRect(sx + 10, sy + 14, 6, 6);
+        // Lush Canopy
+        ctx.fillStyle = '#2d6a4f';
+        ctx.fillRect(sx - 4, sy - 32, 40, 28);
+        ctx.fillStyle = '#40916c';
+        ctx.fillRect(sx + 2, sy - 38, 28, 14);
+      });
+
+      // 6. Draw Farm Animals
+      animals.forEach(a => {
+        const sx = a.x - camX;
+        const sy = a.y - camY;
+        if (sx < -32 || sx > w || sy < -32 || sy > h) return;
+        const frame = a.moving ? Math.floor(nowSec * 6) % 2 : 0;
+        const spr = art.getAnimalSprite(a.type, frame, a.dir < 0);
+        ctx.drawImage(spr, sx, sy);
+        if (a.hasProduct) {
+          ctx.fillStyle = '#ffd166';
+          ctx.fillRect(sx + 13, sy - 6, 6, 6);
+        }
+      });
+
+      // 7. Draw NPCs
+      npcs.forEach(npc => {
+        const sx = npc.x - camX;
+        const sy = npc.y - camY;
+        if (sx < -32 || sx > w || sy < -32 || sy > h) return;
+        const spr = art.getCharacterSprite({ shirt: npc.shirt, pants: npc.pants, hat: npc.hat, dir: 'down', frame: 0 });
+        ctx.drawImage(spr, sx, sy);
+
+        // NPC Name Tag
+        ctx.font = 'bold 11px Chakra Petch, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(sx - 24, sy - 15, 80, 14);
+        ctx.fillStyle = '#fff8e7';
+        ctx.fillText(npc.name, sx + 16, sy - 4);
+      });
+
+      // 8. Draw Player Character (and Bicycle if riding)
+      const px = state.player.x - camX;
+      const py = state.player.y - camY;
+      if (state.onBicycle) {
+        ctx.fillStyle = '#e63946';
+        ctx.fillRect(px + 4, py + 22, 24, 4);
+        ctx.fillStyle = '#111';
+        ctx.fillRect(px + 2, py + 24, 8, 8);
+        ctx.fillRect(px + 22, py + 24, 8, 8);
+      }
+      const pSpr = art.getCharacterSprite({
+        ...state.appearance,
+        dir: state.player.dir,
+        frame: state.player.frame,
+        action: state.player.actionTimer > 0 ? 'work' : null
+      });
+      ctx.drawImage(pSpr, px, state.onBicycle ? py - 4 : py);
+
+      // 9. Weather Effects (Rain & Morning Fog)
+      if (state.weather === 'rain') {
+        ctx.strokeStyle = 'rgba(174, 214, 241, 0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        rainDrops.forEach(drop => {
+          drop.y += drop.speed * 0.016;
+          drop.x -= 60 * 0.016;
+          if (drop.y > h) { drop.y = -10; drop.x = Math.random() * w; }
+          ctx.moveTo(drop.x, drop.y);
+          ctx.lineTo(drop.x - 4, drop.y + 12);
+        });
+        ctx.stroke();
+      } else if (state.weather === 'fog') {
+        ctx.fillStyle = 'rgba(235, 245, 251, 0.24)';
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // 10. Day / Night Lighting Overlay
+      const hrs = state.timeMinutes / 60;
+      let darkness = 0;
+      let tint = '0, 0, 25';
+      if (hrs >= 19 || hrs < 5) {
+        darkness = 0.55;
+      } else if (hrs >= 17 && hrs < 19) {
+        darkness = ((hrs - 17) / 2) * 0.45;
+        tint = '60, 20, 10'; // Sunset warm dusk
+      } else if (hrs >= 5 && hrs < 7) {
+        darkness = ((7 - hrs) / 2) * 0.45;
+      }
+
+      if (darkness > 0.01) {
+        ctx.fillStyle = `rgba(${tint}, ${darkness})`;
+        ctx.fillRect(0, 0, w, h);
+
+        // Warm Lantern Glow around Player at night
+        const grad = ctx.createRadialGradient(px + 16, py + 16, 12, px + 16, py + 16, 130);
+        grad.addColorStop(0, 'rgba(255, 214, 102, 0.28)');
+        grad.addColorStop(1, 'rgba(255, 214, 102, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(px - 120, py - 120, 272, 272);
+      }
+
+      // 11. Update Minimap
+      renderMinimap();
+    }
+
+    function renderMinimap() {
+      const mw = miniCanvas.width;
+      const mh = miniCanvas.height;
+      miniCtx.fillStyle = '#4a7c59';
+      miniCtx.fillRect(0, 0, mw, mh);
+
+      const sx = mw / MAP_W;
+      const sy = mh / MAP_H;
+
+      // River & Roads
+      miniCtx.fillStyle = '#219ebc';
+      miniCtx.fillRect(0, 75 * sy, mw, 15 * sy);
+
+      miniCtx.fillStyle = '#d4a373';
+      miniCtx.fillRect(15 * sx, 43 * sy, 87 * sx, 3 * sy);
+      miniCtx.fillRect(47 * sx, 12 * sy, 3 * sx, 60 * sy);
+
+      // Buildings
+      miniCtx.fillStyle = '#e07a5f';
+      buildings.forEach(b => {
+        miniCtx.fillRect(b.tx * sx, b.ty * sy, Math.max(3, b.w * sx), Math.max(3, b.h * sy));
+      });
+
+      // Player Dot
+      miniCtx.fillStyle = '#ffd166';
+      miniCtx.fillRect((state.player.x / TILE_SIZE) * sx - 2, (state.player.y / TILE_SIZE) * sy - 2, 5, 5);
+    }
+
+    // Main Animation Loop
+    let lastTimestamp = 0;
+    function mainLoop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || 0.016);
+      lastTimestamp = timestamp;
+      const nowSec = timestamp / 1000;
+
+      if (state.screen === 'splash' || state.screen === 'menu') {
+        renderMenuScenicBackground(nowSec);
+      } else if (state.screen === 'playing') {
+        updatePlayingWorld(dt, nowSec);
+        renderPlayingWorld(nowSec);
+      }
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.onload = () => {
+      generateWorld();
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+<script>
+(() => {
+const T = TILE_SIZE, KEY = 'thai_pixel_life_ext_v1';
+const PAL = { k: '#1f1308', w: '#fdf5e6', r: '#e63946', b: '#3a86ff', y: '#ffd166', g: '#52b788', s: '#adb5bd', n: '#8d5b4c' };
+const PIX = {
+  pc: 'kkkkkkkk kbbbbbbk kbwbbbbk kbbbbbbk kkkkkkkk ...ss... .ssssss. ........',
+  car: '........ ..rrrr.. .rbbrbr. rrrrrrrr ryrrrryr rrrrrrrr .kk..kk. ........',
+  wrench: '.ss..... s..s.... .sss.... ..sss... ...sss.. ....ssss ....s..s .....ss.',
+  pump: '.rrrr... .rwwr.k. .rwwr..k .rrrr..k .rrrrkk. .rrrr... .rrrr... kkkkkk..',
+  bowl: '..w..w.. .w..w... ........ rrrrrrrr wyyyyyyw .wwwwww. ..wwww.. ........',
+  sign: '...yy... ..yyyy.. .yyyyyy. yyyyyyyy .wwwwww. .wnnwbw. .wnnwww. ........',
+  door: '.nnnnnn. .nyyyyn. .nnnnnn. .nnnnnn. .nnnnyn. .nnnnnn. .nnnnnn. kkkkkkkk',
+  job: '........ ..kkkk.. ..k..k.. nnnnnnnn nnnyynnn nnnnnnnn nnnnnnnn ........',
+  boat: '...rr... ..rrrr.. ...n.... .gy.n.r. nnnnnnnn .nnnnnn. ..nnnn.. ........',
+  flag: '.krrrr.. .krrrrr. .krrrr.. .k...... .k...... .k...... .k...... kkk.....',
+  mole: '........ ..nnnn.. .nnnnnn. .nknnkn. .nnrrnn. .nnwwnn. nnnnnnnn kkkkkkkk',
+  card: 'wwwwwww. wrwwwrw. wwwrwww. wwrrrww. wwwrwww. wrwwwrw. wwwwwww. ........',
+  hand: '..w.w... ..w.w.w. ..w.w.w. w.wwwww. wwwwwww. .wwwwww. ..wwww.. ..wwww..',
+  rocket: '...r.... ..rrr... ..www... ..wbw... ..www... .rwwwr.. ...y.... ...r....',
+  star: '...yy... ...yy... yyyyyyyy .yyyyyy. ..yyyy.. .yyyyyy. .yy..yy. ........',
+  paper: '.wwwww.. .wkkkw.. .wwwww.. .wkkkw.. .wwwww.. .wkkww.. .wwwww.. ........',
+  box: '........ nnnyynnn nnnyynnn yyyyyyyy nnnyynnn nnnyynnn nnnnnnnn ........' };
+const pix = n => art.createFromMatrix('x_' + n, PIX[n].split(' '), PAL, 3);
+const img = (n, size = 36) => `<img src="${pix(n).toDataURL()}" width="${size}" height="${size}" style="image-rendering:pixelated">`;
+const fresh = () => ({ houses: [], car: null, fuel: 100, driving: false, delivery: null, awake: 0, faint: 0, back: null });
+let X = fresh();
+ZONES.find(z => z.id === 'river').x2 = MAP_W;
+ZONES.push({ id: 'nakhon', name: '13. นครปฐม', x1: 121, y1: 5, x2: 178, y2: 66, color: '#e9c46a' },
+  { id: 'float', name: '14. ตลาดน้ำ', x1: 130, y1: 67, x2: 165, y2: 82, color: '#219ebc' });
+const HOUSES = [
+  { n: 'บ้านสวนส้มโอ', price: 5000000, tx: 126, ty: 30, w: 6, h: 5, roof: '#2d6a4f', wall: '#e9c46a' },
+  { n: 'บ้านโมเดิร์นองค์พระ', price: 7500000, tx: 152, ty: 30, w: 8, h: 5, roof: '#343a40', wall: '#f8f9fa' },
+  { n: 'คฤหาสน์เรือนไทย', price: 10000000, tx: 164, ty: 52, w: 10, h: 7, roof: '#9b2226', wall: '#b08968' }];
+const CARS = { pickup: ['กระบะบ้านนา', 150000, 220, '#e63946'], sedan: ['เก๋งซิ่ง', 400000, 250, '#3a86ff'], sport: ['สปอร์ต KOL-R', 2000000, 300, '#ffd166'] };
+const PISTON = [['ลูกสูบเดิม', 0], ['ลูกสูบฟอร์จ', 40000], ['ลูกสูบแข่ง', 120000]];
+const PIPE = [['ท่อเดิม', 0], ['ท่อสปอร์ต', 15000], ['ท่อสูตร', 45000]];
+const money = n => n.toLocaleString() + ' ฿';
+const near = (tx, ty, r = 46) => Math.hypot(tx * T - state.player.x, ty * T - state.player.y) < r;
+function pay(n) { if (state.money < n) { showToast('เงินไม่พอ ต้องใช้ ' + money(n)); return false; } state.money -= n; updateHUD(); saveGame(true); return true; }
+function earn(n) { state.money += n; sound.sfxCoin(); spawnFloatingMoney(n); updateHUD(); saveGame(true); }
+
+const gen = generateWorld;
+generateWorld = function () {
+  gen();
+  const road = (x1, y1, x2, y2) => { for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) worldGrid[y][x] = 1; };
+  road(102, 43, 176, 45); road(144, 14, 146, 71); road(126, 36, 160, 37);
+  const build = (tx, ty, w, h, roofColor, wallColor, label) => {
+    buildings.push({ tx, ty, w, h, roofColor, wallColor, label });
+    for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) solidGrid[y][x] = true;
+  };
+  build(140, 8, 11, 6, '#d98c2b', '#f4a261', 'องค์พระปฐมเจดีย์');
+  const add = (tx, ty, type, name, extra) => interactables.push({ tx, ty, type, name, ...extra });
+  HOUSES.forEach((h, i) => { build(h.tx, h.ty, h.w, h.h, h.roof, h.wall, h.n); add(h.tx + 2, h.ty + h.h, 'x_house', `${h.n} (${money(h.price)})`, { i }); });
+  add(130, 47, 'x_dealer', 'เต็นท์รถ'); add(137, 47, 'x_garage', 'อู่แต่งรถ'); add(157, 47, 'x_gas', 'ปั๊มน้ำมัน');
+  for (let y = 72; y <= 80; y++) for (let x = 136; x <= 158; x++) if (y < 75 || y === 77 || x % 7 === 3) { worldGrid[y][x] = 3; solidGrid[y][x] = false; }
+  add(139, 77, 'market', 'เรือขายของตลาดน้ำ'); add(146, 77, 'x_noodle', 'ก๋วยเตี๋ยวเรือ (50฿ พลังงาน +60)'); add(153, 77, 'market', 'เรือรับซื้อผลผลิต');
+  road(146, 15, 167, 16);
+  build(162, 8, 9, 5, '#1d3557', '#8ecae6', 'บริษัท KOL Security');
+  add(166, 13, 'x_company', 'รับงานแฮ็กเกอร์ (ทดสอบระบบบริษัท)');
+  buildRooms();
+};
+
+const btn = (body, text, fn, cls = '') => { const b = document.createElement('button'); b.className = 'pixel-btn small ' + cls; b.textContent = text; b.onclick = fn; body.appendChild(b); return b; };
+const txt = (body, t) => { const d = document.createElement('div'); d.textContent = t; body.appendChild(d); return d; };
+const rnd = n => Math.floor(Math.random() * n);
+function screen(title, fn) { openModal(title, fn); }
+
+function mole() {
+  screen('ตีตัวตุ่นนา', b => {
+    let score = 0, left = 20, at = 0;
+    const info = txt(b, 'ตุ่นโผล่ตรงไหน ตีเลย มี 20 ที'), g = document.createElement('div');
+    g.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px'; b.appendChild(g);
+    const cells = [...Array(9)].map((_, i) => btn(g, '·', () => { if (i === at) { score++; at = -1; cells[i].textContent = 'โป๊ก!'; } }));
+    const t = setInterval(() => {
+      if (!info.isConnected || modalBackdrop.classList.contains('hidden')) return clearInterval(t);
+      if (!left--) { clearInterval(t); info.textContent = `จบเกม ได้ ${score}/20`; return; }
+      at = rnd(9); cells.forEach((c, i) => c.innerHTML = i === at ? img('mole', 30) : '·'); info.textContent = `คะแนน ${score}`;
+    }, 750);
+  });
+}
+function memory() {
+  screen('จับคู่ความจำ', b => {
+    const cards = ['ควาย', 'ไก่', 'เป็ด', 'ปลา', 'ข้าว', 'ม่วง'].flatMap(c => [c, c]).sort(() => Math.random() - .5);
+    let open = [], done = 0, turns = 0;
+    const info = txt(b, 'หาคู่ให้ครบ'), g = document.createElement('div');
+    g.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:8px'; b.appendChild(g);
+    cards.forEach(c => { const e = btn(g, '?', () => {
+      if (open.length === 2 || e.textContent !== '?') return;
+      e.textContent = c; open.push(e);
+      if (open.length < 2) return;
+      turns++;
+      if (open[0].textContent === c) { done++; open = []; if (done === 6) info.textContent = `ชนะ! ใช้ ${turns} ครั้ง`; }
+      else setTimeout(() => { open.forEach(o => o.textContent = '?'); open = []; }, 700);
+    }); });
+  });
+}
+function rps() {
+  screen('เป่ายิงฉุบ', b => {
+    let win = 0, lose = 0; const info = txt(b, 'เลือกเลย'), H = ['ค้อน', 'กระดาษ', 'กรรไกร'];
+    H.forEach((h, i) => btn(b, h, () => { const c = rnd(3), r = (i - c + 3) % 3; if (r === 1) win++; if (r === 2) lose++; info.textContent = `คอมออก ${H[c]} → ${['เสมอ', 'ชนะ', 'แพ้'][r]} (${win}:${lose})`; }));
+  });
+}
+function rocket() {
+  screen('บั้งไฟทะยานฟ้า', b => {
+    let p = 0, d = 3, live = true; const info = txt(b, '');
+    const t = setInterval(() => { if (!info.isConnected || !live) return clearInterval(t); p += d; if (p >= 100 || p <= 0) d = -d; info.textContent = `แรงดัน ${p}%`; }, 30);
+    btn(b, 'จุดบั้งไฟ!', () => { live = false; info.textContent = `แรงดัน ${p}% บั้งไฟขึ้นสูง ${p * p / 10} เมตร`; }, 'red');
+    btn(b, 'เล่นใหม่', rocket);
+  });
+}
+function answer(b, check, type = 'text') {
+  const i = document.createElement('input'); i.type = type;
+  i.style.cssText = 'font-size:1.2rem;padding:8px;width:100%;user-select:text;-webkit-user-select:text';
+  i.onkeydown = i.onkeyup = e => { e.stopPropagation(); if (e.type === 'keydown' && e.key === 'Enter') check(i); };
+  b.appendChild(i); btn(b, 'ส่งคำตอบ', () => check(i), 'green');
+}
+function work(cost) { if (state.energy < cost) { showToast('พลังงานไม่พอ ไปกินหรือนอนก่อน'); return false; } state.energy -= cost; updateHUD(); return true; }
+function hacker() {
+  if (!work(20)) return;
+  screen('ถอดรหัสจำลอง', b => {
+    const code = String(100 + rnd(900)); let n = 8;
+    const info = txt(b, 'เดารหัส 3 หลัก มี 8 ครั้ง'), log = txt(b, ''); log.style.whiteSpace = 'pre-line';
+    answer(b, i => {
+      const g = i.value; if (!n || !/^\d{3}$/.test(g)) return;
+      n--; i.value = '';
+      if (g === code) { const r = 60000 + n * 15000; n = 0; info.textContent = 'ถอดสำเร็จ!'; return earn(Math.min(150000, r)); }
+      const hit = [...g].filter((c, k) => c === code[k]).length;
+      log.textContent += `${g}: ถูกตำแหน่ง ${hit} หลัก, รหัสจริง${+g < +code ? 'มากกว่า' : 'น้อยกว่า'}\n`;
+      info.textContent = n ? `เหลือ ${n} ครั้ง` : `หมดสิทธิ์ รหัสคือ ${code}`;
+    });
+  });
+}
+function coder() {
+  if (!work(20)) return;
+  screen('งานโปรแกรมเมอร์', b => {
+    const a = 2 + rnd(8), c = 2 + rnd(5); let used = false;
+    const info = txt(b, `โค้ดนี้แสดงเลขอะไร?  let s = 0; for (let i = 0; i < ${c}; i++) s += ${a}; print(s + 1)`);
+    answer(b, i => { if (used) return; used = true; if (+i.value === a * c + 1) { info.textContent = 'ถูกต้อง ส่งงานแล้ว'; earn(100000); } else info.textContent = `บั๊ก! คำตอบคือ ${a * c + 1}`; }, 'number');
+  });
+}
+function typing() {
+  if (!work(10)) return;
+  screen('งานพิมพ์เอกสาร', b => {
+    const w = ['ส้มโอนครปฐม', 'ข้าวหลามหวานมัน', 'องค์พระปฐมเจดีย์', 'ตลาดน้ำยามเช้า'][rnd(4)]; let used = false;
+    const info = txt(b, 'พิมพ์ให้ตรง: ' + w);
+    answer(b, i => { if (used) return; if (i.value.trim() !== w) { info.textContent = 'ยังไม่ตรง พิมพ์: ' + w; return; } used = true; info.textContent = 'ส่งงานแล้ว'; earn(40000); });
+  });
+}
+
+// กำลังเครื่อง: จูนใกล้ค่าที่เหมาะ (ขึ้นกับอะไหล่) ยิ่งแรง
+function engine() {
+  const c = X.car, miss = Math.abs(c.tune - (4 + c.piston + c.pipe));
+  return { miss, speed: CARS[c.id][2] + c.piston * 35 + c.pipe * 20 + 30 - miss * 25, burn: .5 + c.piston * .15 + miss * .35 };
+}
+function dealer() {
+  screen('เต็นท์รถ', b => Object.entries(CARS).forEach(([id, c]) => btn(b, `${c[0]} ${money(c[1])}`, () => {
+    if (!pay(c[1])) return;
+    X.car = { id, piston: 0, pipe: 0, tune: 4 }; X.fuel = 100; X.driving = true; saveGame(true); closeModal(); showToast('ออกรถป้ายแดง! กด V หรือปุ่มรถเพื่อขึ้นลง');
+  }, 'green')));
+}
+function garage() {
+  if (!X.car) return showToast('ยังไม่มีรถ ไปซื้อที่เต็นท์รถก่อน');
+  screen('อู่แต่งรถ', b => {
+    const c = X.car, e = engine();
+    txt(b, `ความเร็ว ${e.speed} | กินน้ำมัน ${e.burn.toFixed(1)} | ${e.miss ? (e.miss > 2 ? 'จูนเพี้ยน อืดแถมซดน้ำมัน' : 'เกือบแล้ว ขยับอีกนิด') : 'จูนเป๊ะ ดึงหลังติดเบาะ'}`);
+    const part = (list, key) => list.forEach(([n, p], i) => { if (i) btn(b, `${n} ${money(p)}${c[key] >= i ? ' ✓' : ''}`, () => { if (c[key] >= i || !pay(p)) return; c[key] = i; saveGame(true); garage(); }); });
+    part(PISTON, 'piston'); part(PIPE, 'pipe');
+    txt(b, `จูนกล่อง ระดับ ${c.tune}/10 (ครั้งละ 2,000 ฿ เปลี่ยนอะไหล่แล้วค่าที่เหมาะจะเลื่อน)`);
+    [-1, 1].forEach(d => btn(b, d < 0 ? 'จูนลง −' : 'จูนขึ้น +', () => { const v = c.tune + d; if (v < 1 || v > 10 || !pay(2000)) return; c.tune = v; saveGame(true); garage(); }, 'blue'));
+  });
+}
+function toggleCar() { if (!X.car) return showToast('ยังไม่มีรถ'); X.driving = !X.driving; state.onBicycle = false; showToast(X.driving ? 'ขึ้นรถแล้ว' : 'ลงรถแล้ว'); }
+window.carSpeed = (speed, dt) => {
+  if (fainted()) return 0;
+  if (!X.driving || !X.car) return speed;
+  if (X.fuel <= 0) return 60;
+  const e = engine(); X.fuel = Math.max(0, X.fuel - e.burn * dt); return e.speed;
+};
+
+const acts = {
+  x_door: o => enter(0, o), x_exit: () => goTo(...(X.back || [44, 41])),
+  x_company: hacker, x_pc: computer, x_dealer: dealer, x_garage: garage,
+  x_gas() { if (!X.car) return showToast('ยังไม่มีรถ'); const cost = Math.ceil(100 - X.fuel) * 40; if (!cost) return showToast('น้ำมันเต็มถัง'); if (pay(cost)) { X.fuel = 100; saveGame(true); showToast('เติมเต็มถัง ' + money(cost)); } },
+  x_noodle() { if (pay(50)) { state.energy = Math.min(state.maxEnergy, state.energy + 60); updateHUD(); showToast('อิ่มอร่อย พลังงาน +60'); } },
+  x_house(o) {
+    const h = HOUSES[o.i];
+    if (X.houses.includes(o.i)) return enter(o.i + 1, o);
+    screen(h.n, b => {
+      if (!X.houses.includes(o.i)) { txt(b, `ราคา ${money(h.price)}`); btn(b, 'ซื้อบ้านหลังนี้', () => { if (!pay(h.price)) return; X.houses.push(o.i); saveGame(true); closeModal(); showToast('ได้บ้านแล้วโว้ย! ' + h.n); }, 'green'); return; }
+      btn(b, 'นอนพักข้ามวัน', () => { closeModal(); sleepNextDay(); }, 'green'); btn(b, 'เปิดคอม KOL', computer, 'blue'); btn(b, 'เข้าครัว', openCookingModal);
+    });
+  }
+};
+
+// ---------- บ้านเข้าได้ ----------
+const rooms = ['#d4a373', '#e9c46a', '#f8f9fa', '#b08968'];
+const roomY = i => 6 + i * 15;
+function buildRooms() {
+  interactables = interactables.filter(o => !['bed', 'stove', 'wardrobe', 'shipping_box'].includes(o.type));
+  for (let y = 0; y < 74; y++) for (let x = 181; x < MAP_W; x++) solidGrid[y][x] = true;
+  rooms.forEach((c, i) => {
+    const y0 = roomY(i);
+    for (let y = y0; y < y0 + 8; y++) for (let x = 184; x < 196; x++) { solidGrid[y][x] = false; worldGrid[y][x] = i === 2 ? 6 : 3; }
+    const add = (tx, ty, type, name) => interactables.push({ tx, ty: y0 + ty, type, name, room: i });
+    add(185, 1, 'bed', 'เตียงนอน'); add(190, 1, 'x_pc', 'คอมพิวเตอร์ KOL'); add(194, 1, 'stove', 'เตาทำอาหาร');
+    add(194, 4, 'wardrobe', 'ตู้เสื้อผ้า'); add(190, 7, 'x_exit', 'ประตูออกจากบ้าน');
+  });
+  interactables.push({ tx: 44, ty: 40, type: 'x_door', name: 'เข้าบ้าน' });
+}
+function goTo(tx, ty) { state.player.x = tx * T; state.player.y = ty * T; X.driving = false; state.onBicycle = false; sound.sfxClick(); }
+function enter(i, door) { X.back = [door.tx, door.ty + 1]; goTo(190, roomY(i) + 5); }
+
+// ---------- อดนอน ----------
+const FAINT_MS = 8 * 60 * 1000;
+const veil = document.createElement('div');
+veil.style.cssText = 'position:fixed;inset:0;z-index:100;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:1.6rem;font-weight:700;padding:20px';
+document.body.appendChild(veil);
+let last = 0, warned = 0;
+const fainted = () => X.faint > 0;
+function tiredness(now) {
+  const dt = Math.min(0.1, now - last); last = now;
+  if (fainted()) return;
+  X.awake += dt * 1.5;
+  const level = X.awake >= 2880 ? 2 : X.awake >= 2160 ? 1 : 0;
+  if (level > warned) showToast(level === 1 ? 'ตาจะปิดแล้ว กลับบ้านไปนอนเถอะ' : 'หัวหมุนติ้วเลย ไม่ไหวแล้ว!');
+  warned = level;
+  canvas.style.filter = level ? `blur(${level === 2 ? 1.5 + Math.sin(now * 3) : .6}px)` : '';
+  canvas.style.transform = level === 2 ? `rotate(${Math.sin(now * 2) * 2}deg) scale(1.05)` : '';
+  if (X.awake >= 2910) { X.faint = Date.now() + FAINT_MS; closeModal(); closeDialogue(); cancelFishing(); saveGame(true); }
+}
+setInterval(() => {
+  if (!fainted() || state.screen !== 'playing') { veil.style.display = 'none'; return; }
+  const left = Math.ceil((X.faint - Date.now()) / 1000);
+  if (left <= 0) { X.faint = 0; X.awake = 0; veil.style.display = 'none'; saveGame(true); return showToast('ฟื้นแล้ว อย่าอดนอนอีกนะ'); }
+  veil.style.display = 'flex';
+  veil.innerHTML = `<div>สลบเหมือด</div><div style="font-size:3.5rem;color:#ffd166">${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</div><div style="color:#ff8fa3">นอนด้วยไอพวกโง่</div>`;
+}, 250);
+const sleep = sleepNextDay;
+sleepNextDay = function () { X.awake = 0; warned = 0; canvas.style.filter = canvas.style.transform = ''; sleep(); };
+window.passMidnight = () => {
+  const awake = X.awake, energy = state.energy;
+  sleepNextDay();
+  X.awake = awake; state.timeMinutes = 0; state.energy = energy; updateHUD(); saveGame(true);
+  showToast('เที่ยงคืนแล้ว ยังไม่นอนอีกเหรอ');
+};
+const tool = handleToolAction;
+handleToolAction = function () { if (!fainted()) tool(); };
+
+// ---------- เกมแข่งกับเพื่อน ----------
+const seen = new Set();
+function versus(round) {
+  if (!window.mp || !mp.on) return showToast('เข้าห้องเพื่อนก่อน (ปุ่ม “เพื่อน”)');
+  round = round || 1 + rnd(1e9); seen.add(round); mp.round = round; mp.score = 0;
+  screen('แข่งจับดาว ใครไวกว่า', b => {
+    const info = txt(b, ''), board = document.createElement('div'), rank = txt(b, ''); rank.style.whiteSpace = 'pre-line';
+    board.style.cssText = 'position:relative;height:220px;background:#14213d;border-radius:8px;flex-shrink:0'; b.insertBefore(board, rank);
+    const start = Date.now() + 3000, end = start + 20000;
+    const star = btn(board, '', () => { const n = Date.now(); if (n < start || n > end) return; mp.score++; move(); });
+    star.style.position = 'absolute'; star.innerHTML = img('star', 30);
+    const move = () => { star.style.left = rnd(80) + '%'; star.style.top = rnd(75) + '%'; };
+    move();
+    const t = setInterval(() => {
+      if (!info.isConnected || mp.round !== round) return clearInterval(t);
+      const n = Date.now();
+      info.textContent = n < start ? `เตรียมตัว ${Math.ceil((start - n) / 1000)}` : n < end ? `เหลือ ${Math.ceil((end - n) / 1000)} วิ` : 'หมดเวลา!';
+      rank.textContent = [[mp.name + ' (คุณ)', mp.score], ...[...mp.friends.values()].filter(f => f.round === round).map(f => [f.name, f.score])]
+        .sort((a, c) => c[1] - a[1]).map((r, i) => `${i + 1}. ${r[0]} ได้ ${r[1]}`).join('\n');
+    }, 150);
+  });
+}
+setInterval(() => {
+  if (!window.mp || !mp.on || fainted() || state.screen !== 'playing') return;
+  mp.friends.forEach(f => { if (f.round && !seen.has(f.round)) { showToast(f.name + ' ท้าแข่ง!'); versus(f.round); } });
+}, 500);
+
+// ---------- หน้าจอคอม ----------
+function computer() {
+  screen('kolOS', b => {
+    const hr = Math.floor(state.timeMinutes / 60), mn = Math.floor(state.timeMinutes % 60);
+    const desk = document.createElement('div');
+    desk.style.cssText = 'background:linear-gradient(160deg,#0f2027,#2c5364);border:6px solid #111;border-radius:14px;padding:12px';
+    b.appendChild(desk);
+    txt(desk, `KOL PC   เงิน ${money(state.money)}   เวลา ${hr}:${String(mn).padStart(2, '0')}`).style.cssText = 'font-size:.8rem;color:#90e0ef';
+    const group = (title, apps) => {
+      txt(desk, title).style.cssText = 'margin:12px 0 6px;font-weight:700;color:#ffd166';
+      const g = document.createElement('div'); g.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px'; desk.appendChild(g);
+      apps.forEach(([icon, name, fn]) => {
+        const e = document.createElement('button');
+        e.style.cssText = 'background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px 4px;color:#fff;font:600 .75rem "Chakra Petch",sans-serif;cursor:pointer';
+        e.innerHTML = `<div>${img(icon)}</div>${name}`; e.onclick = fn; g.appendChild(e);
+      });
+    };
+    group('เกม', [['mole', 'ตีตัวตุ่น', mole], ['card', 'จับคู่', memory], ['hand', 'เป่ายิงฉุบ', rps], ['rocket', 'บั้งไฟ', rocket], ['star', 'แข่งกับเพื่อน', () => versus()]]);
+    group('งาน', [['job', 'แฮ็กเกอร์<br>รับที่บริษัท', () => showToast('ไปรับงานที่บริษัท KOL Security ในนครปฐม')], ['pc', 'โปรแกรมเมอร์<br>100,000', coder], ['paper', 'พิมพ์งาน<br>40,000', typing], ['box', 'ส่งของ<br>80,000', delivery]]);
+  });
+}
+function delivery() {
+  if (!X.car) return showToast('ต้องซื้อรถก่อน');
+  X.delivery = [[75, 44], [98, 44], [48, 22], [145, 20]][rnd(4)]; closeModal(); showToast('ออกจากบ้านแล้วขับรถไปที่ธงแดง');
+}
+
+const map = openWorldMapModal;
+openWorldMapModal = function () {
+  map();
+  const box = document.createElement('div');
+  box.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;flex-shrink:0';
+  [['เต็นท์รถ', 130, 46], ['อู่แต่งรถ', 137, 46], ['ปั๊มน้ำมัน', 157, 46], ['บริษัทแฮ็กเกอร์', 166, 14], ['ตลาดน้ำ', 146, 77],
+   ['บ้านเรา', 44, 41], ['ร้านชำลุงมั่น', 74, 62], ['ตลาดสด', 72, 42], ['บ้านผู้ใหญ่', 75, 21], ['ท่าตกปลา', 51, 74],
+   ['บ้านสวนส้มโอ', 128, 35], ['บ้านโมเดิร์น', 154, 35], ['คฤหาสน์ไทย', 166, 59]]
+    .forEach(([n, tx, ty]) => btn(box, n, () => { closeModal(); goTo(tx, ty); showToast('วาร์ปมาที่' + n); updateHUD(); }, 'green'));
+  modalBody.prepend(box);
+};
+
+const inter = handleInteract;
+handleInteract = function () {
+  if (fainted()) return;
+  if (dialogueBox.classList.contains('hidden') && modalBackdrop.classList.contains('hidden')) {
+    const o = interactables.find(o => acts[o.type] && near(o.tx, o.ty));
+    if (o) return acts[o.type](o);
+  }
+  inter();
+};
+const save = saveGame;
+saveGame = function (silent) { try { localStorage.setItem(KEY, JSON.stringify(X)); } catch (e) {} save(silent); };
+const load = loadGame;
+loadGame = function () { const ok = load(); if (ok) { try { X = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch (e) { X = fresh(); } } return ok; };
+const begin = startNewGameSession;
+startNewGameSession = function () { X = fresh(); begin(); };
+
+const draw = renderPlayingWorld;
+renderPlayingWorld = function (now) {
+  const inside = state.player.x >= 181 * T, sky = state.weather;
+  if (inside) state.weather = 'sunny';
+  draw(now);
+  state.weather = sky; tiredness(now);
+  const cam = (p, size, view) => Math.max(0, Math.min(size * T - view, Math.floor(p + 16 - view / 2)));
+  const cx = cam(state.player.x, MAP_W, canvas.width), cy = cam(state.player.y, MAP_H, canvas.height);
+  if (inside) {
+    const i = Math.max(0, Math.min(3, Math.floor((state.player.y / T - 6) / 15)));
+    const rx = 184 * T - cx, ry = roomY(i) * T - cy, rw = 12 * T, rh = 8 * T;
+    ctx.fillStyle = '#0d0a08';
+    ctx.fillRect(0, 0, canvas.width, ry - 40); ctx.fillRect(0, ry + rh, canvas.width, canvas.height);
+    ctx.fillRect(0, ry - 40, rx, rh + 40); ctx.fillRect(rx + rw, ry - 40, canvas.width, rh + 40);
+    ctx.fillStyle = rooms[i]; ctx.fillRect(rx, ry - 40, rw, 40);
+  }
+  ctx.textAlign = 'center'; ctx.font = '22px sans-serif';
+  const icons = { x_pc: 'pc', x_dealer: 'car', x_garage: 'wrench', x_gas: 'pump', x_noodle: 'bowl', x_house: 'sign', x_door: 'door', x_exit: 'door', x_company: 'job' };
+  interactables.forEach(o => { if (icons[o.type]) ctx.drawImage(pix(icons[o.type]), o.tx * T - cx + 4, o.ty * T - cy + 4); });
+  [139, 146, 153].forEach(x => ctx.drawImage(pix('boat'), x * T - cx - 4, 78 * T - cy + Math.sin(now * 2 + x) * 3, 40, 40));
+  if (X.driving && X.car) {
+    const x = state.player.x - cx, y = state.player.y - cy;
+    ctx.fillStyle = CARS[X.car.id][3]; ctx.fillRect(x - 8, y + 14, 48, 14); ctx.fillRect(x + 4, y + 6, 24, 10);
+    ctx.fillStyle = '#111'; ctx.fillRect(x - 3, y + 26, 10, 8); ctx.fillRect(x + 25, y + 26, 10, 8);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.fillText(`น้ำมัน ${Math.ceil(X.fuel)}%`, x + 16, y - 8);
+  }
+  if (X.delivery) {
+    const [tx, ty] = X.delivery;
+    ctx.drawImage(pix('flag'), tx * T - cx + 4, ty * T - cy);
+    miniCtx.fillStyle = '#ff0033'; miniCtx.fillRect(tx * miniCanvas.width / MAP_W - 3, ty * miniCanvas.height / MAP_H - 3, 7, 7);
+    if (X.driving && near(tx, ty, 70)) { X.delivery = null; showToast('ส่งของสำเร็จ!'); earn(80000); }
+  }
+};
+btn(document.querySelector('.hud-quick-btns'), 'รถ', toggleCar);
+function fullscreen() {
+  const d = document, el = d.documentElement;
+  if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  const go = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!go) return showToast('เครื่องนี้กดเต็มจอไม่ได้ ลองเพิ่มเกมไปที่หน้าจอโฮม');
+  go.call(el);
+}
+btn(document.querySelector('.hud-quick-btns'), 'เต็มจอ', fullscreen);
+btn(document.querySelector('.menu-grid-2'), 'เต็มจอ', fullscreen, 'small');
+document.querySelector('.menu-grid-2').appendChild(document.getElementById('btn-open-credits'));
+window.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'v' && state.screen === 'playing') toggleCar(); });
+})();
+</script>
+<script>
+/* ชีวิตบ้านนา: เล่นกับเพื่อน (ใส่หลังสคริปต์หลักของเกม) */
+(() => {
+  const PREFIX = 'thaipixellife-';
+  const MAX_FRIENDS = 3; // รวมเจ้าของห้องเป็น 4 คน
+  let peer = null, isHost = false, hostConn = null, code = '', status = '';
+  let myName = 'ชาวบ้าน', mySay = '', sayUntil = 0;
+  const guests = new Map();  // ฝั่งเจ้าของห้อง: id -> connection
+  const friends = new Map(); // id -> ข้อมูลเพื่อน
+
+  const lib = document.createElement('script');
+  lib.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+  document.head.appendChild(lib);
+
+  const css = document.createElement('style');
+  css.textContent = '.mp-input{font:700 1.1rem "Chakra Petch",sans-serif;padding:10px;border-radius:6px;border:3px solid #8b5a2b;background:#1f160f;color:#fdf5e6;width:100%;user-select:text;-webkit-user-select:text;touch-action:auto}';
+  document.head.appendChild(css);
+
+  const color = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
+  const num = v => Number.isFinite(v) ? v : 0;
+  function clean(d) {
+    d = d || {};
+    return {
+      name: String(d.name || 'เพื่อน').slice(0, 14),
+      x: num(d.x), y: num(d.y),
+      dir: ['up', 'down', 'left', 'right'].includes(d.dir) ? d.dir : 'down',
+      frame: num(d.frame) & 3,
+      shirt: color(d.shirt, '#e63946'), pants: color(d.pants, '#2b2d42'),
+      hat: !!d.hat, bike: !!d.bike,
+      say: String(d.say || '').slice(0, 40),
+      round: num(d.round), score: num(d.score)
+    };
+  }
+  const me = () => ({
+    name: myName, x: state.player.x, y: state.player.y,
+    dir: state.player.dir, frame: state.player.frame,
+    shirt: state.appearance.shirt, pants: state.appearance.pants,
+    hat: state.appearance.hat, bike: state.onBicycle,
+    say: Date.now() < sayUntil ? mySay : '',
+    round: window.mp.round, score: window.mp.score
+  });
+
+  window.mp = { friends, round: 0, score: 0, get on() { return !!peer; }, get name() { return myName; } };
+
+  function leave(msg) {
+    const old = peer;
+    peer = null; hostConn = null; isHost = false; code = ''; status = '';
+    guests.clear(); friends.clear();
+    if (old) old.destroy();
+    if (msg) showToast(msg);
+    refresh();
+  }
+
+  function start(host, joinCode) {
+    if (!window.Peer) return showToast('⚠️ โหลดระบบออนไลน์ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วรีเฟรช');
+    leave();
+    isHost = host;
+    code = host ? Math.random().toString(36).slice(2, 7).toUpperCase() : joinCode;
+    status = 'กำลังเชื่อมต่อ...';
+    const p = peer = host ? new Peer(PREFIX + code) : new Peer();
+    p.on('open', () => {
+      if (p !== peer) return;
+      if (host) { status = 'ส่งรหัสนี้ให้เพื่อน'; return refresh(); }
+      const c = p.connect(PREFIX + code);
+      c.on('open', () => { hostConn = c; status = 'เข้าห้องแล้ว'; showToast('🤝 เข้าห้องเพื่อนแล้ว!'); refresh(); });
+      c.on('data', msg => {
+        if (p !== peer || !msg || !Array.isArray(msg.players)) return;
+        friends.clear();
+        msg.players.slice(0, 4).forEach(f => { if (f.id !== p.id) friends.set(f.id, clean(f)); });
+      });
+      c.on('close', () => { if (p === peer) leave('👋 ห้องปิดแล้วหรือเต็ม'); });
+    });
+    p.on('connection', c => {
+      if (!isHost || p !== peer) return c.close();
+      c.on('open', () => {
+        if (guests.size >= MAX_FRIENDS) return c.close();
+        guests.set(c.peer, c);
+        showToast('🤝 เพื่อนเข้าห้องแล้ว!');
+      });
+      c.on('data', d => { if (guests.has(c.peer)) friends.set(c.peer, clean(d)); });
+      c.on('close', () => {
+        if (guests.delete(c.peer)) { friends.delete(c.peer); showToast('👋 เพื่อนออกจากห้อง'); }
+      });
+    });
+    p.on('error', () => { if (p === peer) leave('⚠️ เชื่อมต่อไม่ได้ ตรวจรหัสห้องและอินเทอร์เน็ต'); });
+    refresh();
+  }
+
+  setInterval(() => {
+    if (!peer) return;
+    if (isHost) {
+      const players = [{ id: peer.id, ...me() }, ...[...friends].map(([id, f]) => ({ id, ...f }))];
+      guests.forEach(c => c.open && c.send({ players }));
+    } else if (hostConn && hostConn.open) {
+      hostConn.send(me());
+    }
+  }, 100);
+
+  let panel = null;
+  function refresh() {
+    if (!panel || !panel.isConnected || modalBackdrop.classList.contains('hidden')) return;
+    panel.innerHTML = '';
+    const add = (tag, text, cls, fn) => {
+      const el = document.createElement(tag);
+      el.textContent = text || '';
+      if (cls) el.className = cls;
+      if (fn) el.onclick = fn;
+      panel.appendChild(el);
+      return el;
+    };
+    const input = (value, hint, max) => {
+      const el = add('input', '', 'mp-input');
+      el.value = value; el.placeholder = hint; el.maxLength = max;
+      el.onkeydown = el.onkeyup = e => e.stopPropagation(); // กันปุ่มลัดเกมทำงานตอนพิมพ์
+      return el;
+    };
+    if (!peer) {
+      add('div', 'ชื่อของคุณ');
+      const name = input(myName === 'ชาวบ้าน' ? '' : myName, 'พิมพ์ชื่อ', 14);
+      name.oninput = () => { myName = name.value.trim() || 'ชาวบ้าน'; };
+      add('button', 'สร้างห้อง', 'pixel-btn green', () => start(true));
+      const room = input('', 'รหัสห้องของเพื่อน', 5);
+      add('button', 'เข้าห้องเพื่อน', 'pixel-btn blue', () => {
+        const v = room.value.trim().toUpperCase();
+        if (v.length === 5) start(false, v); else showToast('⚠️ รหัสห้องมี 5 ตัว');
+      });
+    } else {
+      add('div', status);
+      add('div', code).style.cssText = 'font-size:2.2rem;font-weight:700;letter-spacing:6px;text-align:center;color:#ffd166;user-select:text;-webkit-user-select:text';
+      add('button', 'ออกจากห้อง', 'pixel-btn red', () => leave('ออกจากห้องแล้ว'));
+    }
+  }
+
+  function openPanel() {
+    openModal('เล่นกับเพื่อน', body => {
+      panel = document.createElement('div');
+      panel.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+      body.appendChild(panel);
+    });
+    refresh();
+  }
+
+  function addButton(parent, text, cls, fn, before) {
+    const b = document.createElement('button');
+    b.className = cls; b.textContent = text; b.onclick = fn;
+    parent.insertBefore(b, before || null);
+  }
+  addButton(document.querySelector('.menu-card'), 'เล่นกับเพื่อน', 'pixel-btn blue', () => {
+    sound.init();
+    if (loadGame()) { switchScreen('playing'); renderHotbar(); updateHUD(); }
+    else startNewGameSession();
+    openPanel();
+  }, document.querySelector('.menu-grid-2'));
+  addButton(document.querySelector('.hud-quick-btns'), 'เพื่อน', 'pixel-btn small blue', openPanel);
+
+  // วาดเพื่อนทับบนโลกของเกม
+  const drawWorld = renderPlayingWorld;
+  renderPlayingWorld = function (nowSec) {
+    drawWorld(nowSec);
+    const w = canvas.width, h = canvas.height;
+    const camX = Math.max(0, Math.min(MAP_W * TILE_SIZE - w, Math.floor(state.player.x + 16 - w / 2)));
+    const camY = Math.max(0, Math.min(MAP_H * TILE_SIZE - h, Math.floor(state.player.y + 16 - h / 2)));
+    ctx.font = 'bold 12px Chakra Petch, sans-serif';
+    ctx.textAlign = 'center';
+    const label = (text, x, y, col) => {
+      const tw = ctx.measureText(text).width + 8;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(x - tw / 2, y - 11, tw, 15);
+      ctx.fillStyle = col;
+      ctx.fillText(text, x, y);
+    };
+    friends.forEach(f => {
+      const x = f.x - camX, y = f.y - camY;
+      if (f.bike) { ctx.fillStyle = '#111'; ctx.fillRect(x + 2, y + 24, 8, 8); ctx.fillRect(x + 22, y + 24, 8, 8); }
+      ctx.drawImage(art.getCharacterSprite(f), x, y);
+      label(f.name, x + 16, y - 4, '#90e0ef');
+      if (f.say) label(f.say, x + 16, y - 22, '#ffd166');
+      miniCtx.fillStyle = '#90e0ef';
+      miniCtx.fillRect(f.x / TILE_SIZE * miniCanvas.width / MAP_W - 2, f.y / TILE_SIZE * miniCanvas.height / MAP_H - 2, 5, 5);
+    });
+    if (Date.now() < sayUntil && peer) label(mySay, state.player.x - camX + 16, state.player.y - camY - 8, '#ffd166');
+  };
+})();
+</script>
+</body>
+</html>
